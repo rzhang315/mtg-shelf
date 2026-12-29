@@ -41,7 +41,7 @@ cards_app = typer.Typer(
 )
 app.add_typer(cards_app, name="cards")
 
-console = Console()
+console = Console(soft_wrap=True)
 
 
 @app.callback(invoke_without_command=True)

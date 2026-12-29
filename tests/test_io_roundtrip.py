@@ -110,8 +110,9 @@ def test_manabox_skips_wishlists_by_default_and_round_trips(
         ["import", str(fixture_csv), "--from", "manabox", "--data-dir", str(data_dir)],
     )
     assert imp.exit_code == 0, imp.output
-    assert "3 cards across 2 row(s)" in imp.output
-    assert "1 non-binder rows skipped" in imp.output
+    normalized_out = " ".join(imp.output.split())
+    assert "3 cards across 2 row(s)" in normalized_out
+    assert "1 non-binder rows skipped" in normalized_out
 
     store = CollectionStore(data_dir)
     rows = store.read_rows()
