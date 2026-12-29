@@ -21,12 +21,23 @@ from mtgshelf.cards.sync import (
     sync_cards,
 )
 from mtgshelf.collection.store import CollectionStore
-from mtgshelf.config import get_cards_db_path, get_data_dir
+from mtgshelf.config import get_cards_db_path, get_data_dir, get_scans_dir
 from mtgshelf.io.archidekt import export_archidekt_csv, parse_archidekt_csv
 from mtgshelf.io.common import resolve_import_rows
 from mtgshelf.io.manabox import export_manabox_csv, parse_manabox_csv
 from mtgshelf.io.moxfield import export_moxfield_csv, parse_moxfield_csv
 from mtgshelf.io.text import export_moxfield_text, parse_deck_text
+from mtgshelf.scan.gemini import (
+    DEFAULT_GEMINI_MODEL,
+    create_template_batch,
+    scan_photo_with_gemini,
+)
+from mtgshelf.scan.resolve import (
+    DEFAULT_MIN_EXACT_CONFIDENCE,
+    apply_scan_batch,
+    resolve_scan_batch,
+)
+from mtgshelf.scan.schema import load_scan_batch, save_scan_batch
 
 SiteFormat = Literal["moxfield", "manabox", "archidekt", "text"]
 
@@ -465,3 +476,181 @@ def collection_status(
     table.add_row("Total cards", str(total_cards))
     table.add_row("Ledger entries", str(len(ledger)))
     console.print(table)
+
+
+@app.command("scan")
+def scan_photos(
+    photos: Annotated[
+        list[Path],
+        typer.Argument(help="One or more card photo paths to scan."),
+    ],
+    template: Annotated[
+        bool,
+        typer.Option(
+            "--template",
+            help="Create skeleton batch JSON (with photo_sha256) for agent/manual reading.",
+        ),
+    ] = False,
+    model: Annotated[
+        str,
+        typer.Option("--model", help="Gemini model name when using GEMINI_API_KEY."),
+    ] = DEFAULT_GEMINI_MODEL,
+    data_dir: Annotated[
+        Path | None,
+        typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
+    ] = None,
+) -> None:
+    """Read card photos into scan batch JSON files under <data_dir>/scans/."""
+    scans_dir = get_scans_dir(data_dir)
+    for photo in photos:
+        if not photo.exists():
+            console.print(f"[red]Photo not found:[/red] {photo}")
+            raise typer.Exit(code=1)
+        if template:
+            batch = create_template_batch(photo)
+        else:
+            try:
+                batch = scan_photo_with_gemini(photo, model=model)
+            except RuntimeError as exc:
+                console.print(f"[red]{exc}[/red]")
+                raise typer.Exit(code=1) from exc
+        out_path = save_scan_batch(batch, scans_dir / f"{batch.batch_id}.json")
+        console.print(
+            f"[green]Wrote batch {batch.batch_id}[/green] "
+            f"({len(batch.cards)} card(s)) -> {out_path}"
+        )
+
+
+@app.command("resolve")
+def resolve_batch_cmd(
+    batch_file: Annotated[
+        Path,
+        typer.Argument(help="Path to a scan batch JSON file."),
+    ],
+    min_confidence: Annotated[
+        float,
+        typer.Option(
+            "--min-confidence",
+            help="Minimum read_confidence required for automatic 'exact' status.",
+        ),
+    ] = DEFAULT_MIN_EXACT_CONFIDENCE,
+    data_dir: Annotated[
+        Path | None,
+        typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
+    ] = None,
+) -> None:
+    """Match scanned card rows to local cards.sqlite and print a review table."""
+    if not batch_file.exists():
+        console.print(f"[red]Batch file not found:[/red] {batch_file}")
+        raise typer.Exit(code=1)
+
+    db_path = get_cards_db_path(data_dir)
+    if not db_path.exists():
+        console.print(f"[red]Card cache not found at {db_path}.[/red] Run `mtg cards sync`.")
+        raise typer.Exit(code=1)
+
+    batch = load_scan_batch(batch_file)
+    with CardCatalog(db_path) as catalog:
+        resolved = resolve_scan_batch(
+            batch,
+            catalog,
+            min_exact_confidence=min_confidence,
+        )
+    save_scan_batch(resolved, batch_file)
+
+    table = Table(title=f"Scan Review: {resolved.batch_id} ({resolved.photo})")
+    table.add_column("Pos")
+    table.add_column("Read")
+    table.add_column("Set #")
+    table.add_column("Conf", justify="right")
+    table.add_column("Match")
+    table.add_column("Candidates / Note")
+
+    needs_review = 0
+    for card in resolved.cards:
+        if card.match != "exact" and card.approved is not True:
+            needs_review += 1
+        style = "green" if card.match == "exact" else "yellow"
+        cand_summary = card.note
+        if card.match != "exact" and card.candidates:
+            preview = ", ".join(
+                f"{c.set_code.upper()} #{c.collector_number} ({c.name})"
+                for c in card.candidates[:3]
+            )
+            cand_summary = f"{card.note} | Options: {preview}"
+        table.add_row(
+            card.position,
+            card.name_read,
+            f"{card.set_read} #{card.number_read}",
+            f"{card.read_confidence:.2f}",
+            f"[{style}]{card.match}[/{style}]",
+            cand_summary,
+        )
+    console.print(table)
+    if needs_review:
+        console.print(
+            f"[yellow]{needs_review} row(s) need review[/yellow] before running `mtg apply`."
+        )
+
+
+@app.command("apply")
+def apply_batch_cmd(
+    batch_file: Annotated[
+        Path,
+        typer.Argument(help="Path to a resolved scan batch JSON file."),
+    ],
+    location: Annotated[
+        str,
+        typer.Option("--location", help="Default location/binder for cards in this batch."),
+    ] = "",
+    allow_partial: Annotated[
+        bool,
+        typer.Option(
+            "--allow-partial",
+            help="Apply confirmed exact/approved rows even if other rows remain unapproved.",
+        ),
+    ] = False,
+    data_dir: Annotated[
+        Path | None,
+        typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
+    ] = None,
+) -> None:
+    """Apply confirmed scan rows to collection.csv and append to ledger.jsonl."""
+    if not batch_file.exists():
+        console.print(f"[red]Batch file not found:[/red] {batch_file}")
+        raise typer.Exit(code=1)
+
+    db_path = get_cards_db_path(data_dir)
+    if not db_path.exists():
+        console.print(f"[red]Card cache not found at {db_path}.[/red] Run `mtg cards sync`.")
+        raise typer.Exit(code=1)
+
+    batch = load_scan_batch(batch_file)
+    store = CollectionStore(data_dir)
+    with CardCatalog(db_path) as catalog:
+        summary = apply_scan_batch(
+            batch,
+            store,
+            catalog,
+            location=location,
+            allow_partial=allow_partial,
+        )
+
+    if summary.apply_result.skipped_duplicate:
+        console.print(f"[yellow]Skipped duplicate photo:[/yellow] {summary.apply_result.reason}")
+        return
+
+    if not summary.apply_result.applied:
+        console.print(f"[red]Apply blocked:[/red] {summary.apply_result.reason}")
+        for flagged in summary.flagged_unapproved:
+            console.print(
+                f"  - {flagged.position}: {flagged.name_read} [{flagged.match}] — {flagged.note}"
+            )
+        raise typer.Exit(code=1)
+
+    console.print(
+        f"[green]Applied scan batch {summary.batch_id}[/green]: "
+        f"{summary.apply_result.cards_added} cards across "
+        f"{summary.apply_result.rows_changed} row(s) -> {store.collection_path}"
+    )
+

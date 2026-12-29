@@ -32,3 +32,13 @@ def get_cache_dir(data_dir: Path | str | None = None) -> Path:
 def get_cards_db_path(data_dir: Path | str | None = None) -> Path:
     """Return the local SQLite card cache path (`<data_dir>/cache/cards.sqlite`)."""
     return get_cache_dir(data_dir) / "cards.sqlite"
+
+
+def get_scans_dir(data_dir: Path | str | None = None) -> Path:
+    """Return the scan batch JSON directory (`<data_dir>/scans`)."""
+    return get_data_dir(data_dir) / "scans"
+
+
+def get_decks_dir(data_dir: Path | str | None = None) -> Path:
+    """Return the saved decklists directory (`<data_dir>/decks`)."""
+    return get_data_dir(data_dir) / "decks"
