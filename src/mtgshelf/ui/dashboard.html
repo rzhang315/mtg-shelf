@@ -241,10 +241,6 @@
         <select id="deck-style" onchange="renderDecks()">
           <option value="">All Styles</option>
         </select>
-        <label class="check-label">
-          <input id="show-precons" type="checkbox" onchange="renderDecks()" />
-          Show unowned precons
-        </label>
       </div>
       <div id="cmd-draft-results"></div>
       <div id="decks-table-wrap"></div>
@@ -461,11 +457,11 @@ async function runInlineCommanderSearch() {
 function renderDecks() {
   const q = document.getElementById("deck-search").value.trim().toLowerCase();
   const styleFilter = document.getElementById("deck-style").value;
-  const showPrecons = document.getElementById("show-precons").checked;
 
   let decks = dedupDecks(STATE.decks || []);
-  if (!showPrecons) {
-    decks = decks.filter(d => d.source !== "mtgjson_precon" || d.missing_count === 0);
+  const curated = decks.filter(d => d.source !== "mtgjson_precon" || d.missing_count === 0);
+  if (curated.length) {
+    decks = curated;
   }
   let groups = groupByCommander(decks);
   if (styleFilter) {
