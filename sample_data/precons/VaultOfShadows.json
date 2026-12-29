@@ -1,0 +1,68 @@
+{
+  "data": {
+    "code": "DM1",
+    "name": "Vault of Shadows",
+    "type": "Commander Deck",
+    "releaseDate": "2026-03-01",
+    "commander": [
+      {
+        "name": "Veyran of the Vault",
+        "count": 1
+      }
+    ],
+    "mainBoard": [
+      {
+        "name": "Sol Ring",
+        "count": 1
+      },
+      {
+        "name": "Arcane Signet",
+        "count": 1
+      },
+      {
+        "name": "Dimir Signet",
+        "count": 1
+      },
+      {
+        "name": "Counterspell",
+        "count": 1
+      },
+      {
+        "name": "Feed the Swarm",
+        "count": 1
+      },
+      {
+        "name": "Night's Whisper",
+        "count": 1
+      },
+      {
+        "name": "Command Tower",
+        "count": 1
+      },
+      {
+        "name": "Drowned Catacomb",
+        "count": 1
+      },
+      {
+        "name": "Rhystic Study",
+        "count": 1
+      },
+      {
+        "name": "Toxic Deluge",
+        "count": 1
+      },
+      {
+        "name": "Talisman of Dominance",
+        "count": 1
+      },
+      {
+        "name": "Island",
+        "count": 14
+      },
+      {
+        "name": "Swamp",
+        "count": 14
+      }
+    ]
+  }
+}

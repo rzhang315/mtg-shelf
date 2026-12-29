@@ -1,0 +1,76 @@
+{
+  "data": {
+    "code": "DM1",
+    "name": "Tides of the Glade",
+    "type": "Commander Deck",
+    "releaseDate": "2026-04-01",
+    "commander": [
+      {
+        "name": "Tatyova of the Glade",
+        "count": 1
+      }
+    ],
+    "mainBoard": [
+      {
+        "name": "Sol Ring",
+        "count": 1
+      },
+      {
+        "name": "Arcane Signet",
+        "count": 1
+      },
+      {
+        "name": "Simic Signet",
+        "count": 1
+      },
+      {
+        "name": "Cultivate",
+        "count": 1
+      },
+      {
+        "name": "Beast Within",
+        "count": 1
+      },
+      {
+        "name": "Command Tower",
+        "count": 1
+      },
+      {
+        "name": "Three Visits",
+        "count": 1
+      },
+      {
+        "name": "Heroic Intervention",
+        "count": 1
+      },
+      {
+        "name": "Craterhoof Behemoth",
+        "count": 1
+      },
+      {
+        "name": "Rishkar's Expertise",
+        "count": 1
+      },
+      {
+        "name": "Fierce Guardianship",
+        "count": 1
+      },
+      {
+        "name": "Nature's Lore",
+        "count": 1
+      },
+      {
+        "name": "Eternal Witness",
+        "count": 1
+      },
+      {
+        "name": "Island",
+        "count": 14
+      },
+      {
+        "name": "Forest",
+        "count": 14
+      }
+    ]
+  }
+}

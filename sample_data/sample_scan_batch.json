@@ -1,0 +1,31 @@
+{
+  "batch_id": "2026-12-28-demo01",
+  "photo": "inbox/demo_grid.jpg",
+  "photo_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "cards": [
+    {
+      "position": "row1-col1",
+      "name_read": "Sol Ring",
+      "set_read": "dm1",
+      "number_read": "3",
+      "foil_guess": true,
+      "language": "en",
+      "read_confidence": 0.96,
+      "resolved_scryfall_id": null,
+      "match": "pending",
+      "note": ""
+    },
+    {
+      "position": "row1-col2",
+      "name_read": "Arcane Signet",
+      "set_read": "dm1",
+      "number_read": "4",
+      "foil_guess": false,
+      "language": "en",
+      "read_confidence": 0.94,
+      "resolved_scryfall_id": null,
+      "match": "pending",
+      "note": ""
+    }
+  ]
+}

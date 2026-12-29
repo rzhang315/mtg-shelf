@@ -3,23 +3,32 @@
 Rules for coding agents working in `rzhang315/mtg-shelf`:
 
 ## Hard Invariants
-- Change `collection.csv` only through `store.apply` (and `store.undo`) so `ledger.jsonl` stays true.
+- Change `collection.csv` only through `CollectionStore.apply` (and `CollectionStore.undo`) so `ledger.jsonl` stays true.
 - Never guess a printing. If set + collector number cannot be uniquely matched with an agreeing card name, mark it `ambiguous` (or `name_only` / `not_found`) and ask the user.
-- No network calls in tests. Use local fixtures under `tests/fixtures/` (`tests/conftest.py` blocks live sockets).
-- Keep personal data (`collection.csv`, `ledger.jsonl`, `scans/`, `decks/`, `cache/cards.sqlite`) and personal card photos strictly out of this repo. Default data directory is `~/mtg-data/` (override with `MTG_DATA_DIR`).
+- No network calls in tests. Use local fixtures under `tests/fixtures/` and `sample_data/` (`tests/conftest.py` blocks live sockets).
+- Keep personal data (`collection.csv`, `ledger.jsonl`, `scans/`, `decks/`, `cache/*.sqlite`) and personal card photos strictly out of this repo. Default data directory is `~/mtg-data/` (override with `MTG_DATA_DIR`).
 - Finish one build step and pass its acceptance check before starting the next.
 
 ## External Data Etiquette
 - **Scryfall API:** Always send a descriptive `User-Agent` and `Accept: application/json` header. Prefer daily bulk `.jsonl.gz` files (`default_cards`, `oracle_tags`) via `https://api.scryfall.com/bulk-data` (`jsonl_download_uri`) over per-card API calls. Respect Scryfall rate limits (`2 req/s` on `/cards/search`, `/cards/named`, `/cards/random`, `/cards/collection` [max 75 cards/POST]; `10 req/s` on other `api.scryfall.com` methods).
 - **MTGJSON:** Use `DeckList.json` / `https://mtgjson.com/api/v5/decks/<fileName>.json` for Commander precons.
 
-## Build Order & Verification
-1. **Step 1 — Card cache and lookup:** Five+ fixture cards resolve by set + collector number (`ruff check src tests && pytest -v`).
-2. **Step 2 — Collection file, ledger, import, export:** Moxfield and ManaBox exports round-trip cleanly (verify against 1-card real exports before finalizing).
-3. **Step 3 — Photo scan and review:** Every wrong or ambiguous read is flagged; idempotent batch apply by `photo_sha256`.
-4. **Step 4 — Deck ingest and ranking:** Precons and pasted decklists rank against the collection by missing count & cheapest printing cost.
-5. **Step 5 — Swaps and build:** Missing cards suggest legal owned Commander swaps using Scryfall Oracle Tags + fallback keyword rules.
-6. **Step 6 — Public release polish:** README walkthrough, fake 200-card `sample_data/`, MIT license, green CI.
+## Module Layout
+- `src/mtgshelf/cards/`: `models.py`, `db.py`, `sync.py`, `lookup.py` — Scryfall `.jsonl.gz` sync and offline SQLite lookup.
+- `src/mtgshelf/collection/`: `models.py`, `ledger.py`, `store.py` — transactional `collection.csv` + append-only `ledger.jsonl`.
+- `src/mtgshelf/io/`: `common.py`, `moxfield.py`, `manabox.py`, `archidekt.py`, `text.py` — CSV & Moxfield deck text import/export.
+- `src/mtgshelf/scan/`: `prompt.md`, `schema.py`, `gemini.py`, `resolve.py` — photo batch JSON, Gemini REST API, and strict Scryfall review/apply.
+- `src/mtgshelf/decks/`: `models.py`, `ingest.py`, `precons.py` — decklist ingestion and MTGJSON precon loader.
+- `src/mtgshelf/recommend/`: `missing.py`, `roles.py`, `substitute.py`, `build.py` — Oracle-ID gap analysis, Scryfall Oracle Tags + keyword fallback, legal owned swaps, and 100-card Commander builder.
+- `src/mtgshelf/cli.py`: Typer entry point for `mtg`.
+
+## Build Status (Steps 1–6 Complete)
+1. **Step 1 — Card cache and lookup:** Verified in `tests/test_cards_sync.py` & `tests/test_cards_lookup.py`.
+2. **Step 2 — Collection, ledger, import, export:** Verified in `tests/test_collection_store.py` & `tests/test_io_roundtrip.py`.
+3. **Step 3 — Photo scan and review:** Verified in `tests/test_scan_step3.py` (20-card wrong-read flagging gate).
+4. **Step 4 — Deck ingest and ranking:** Verified in `tests/test_decks_step4.py`.
+5. **Step 5 — Roles, owned swaps, and 100-card builder:** Verified in `tests/test_recommend_step5.py`.
+6. **Step 6 — Public release & 200-card demo:** Verified in `tests/test_demo_e2e_step6.py` against `sample_data/`.
 
 ## Local Verification Command
 ```bash
