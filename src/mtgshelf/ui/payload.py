@@ -100,6 +100,18 @@ class UIMissingCard(BaseModel):
     swaps: list[UISwapItem] = Field(default_factory=list)
 
 
+class UIDeckCardItem(BaseModel):
+    quantity: int = 1
+    name: str
+    set_code: str = ""
+    collector_number: str = ""
+    cmc: float = 0.0
+    type_line: str = ""
+    is_commander: bool = False
+    is_basic_land: bool = False
+    image_url: str = ""
+
+
 class UIDeckEntry(BaseModel):
     deck_id: str
     deck_name: str
@@ -112,6 +124,7 @@ class UIDeckEntry(BaseModel):
     missing_after_swaps: int
     missing_cost_usd: float
     missing_items: list[UIMissingCard] = Field(default_factory=list)
+    cards: list[UIDeckCardItem] = Field(default_factory=list)
 
 
 class UICommanderOption(BaseModel):
@@ -312,6 +325,49 @@ def build_dashboard_payload(
         ui_decks = [
             _enrich_deck_report(rep, catalog, include_items=True) for rep in limited_reports
         ]
+
+        # Attach full decklist cards for owned decks so clicking a deck shows its list cleanly.
+        deck_by_id = {d.deck_id: d for d in decks}
+        for ui_deck in ui_decks:
+            if ui_deck.missing_count != 0:
+                continue
+            raw_deck = deck_by_id.get(ui_deck.deck_id)
+            if raw_deck is None:
+                continue
+            deck_cards: list[UIDeckCardItem] = []
+            for dc in raw_deck.all_cards():
+                c_obj: CardPrinting | None = None
+                if dc.scryfall_id:
+                    c_obj = catalog.get_by_scryfall_id(dc.scryfall_id)
+                if c_obj is None and dc.oracle_id:
+                    found = catalog.find_by_oracle_id(dc.oracle_id)
+                    if found:
+                        c_obj = found[0]
+                if c_obj is None:
+                    found_n = catalog.find_by_name(dc.name)
+                    if found_n:
+                        c_obj = found_n[0]
+                deck_cards.append(
+                    UIDeckCardItem(
+                        quantity=dc.quantity,
+                        name=dc.name,
+                        set_code=c_obj.set_code if c_obj else "",
+                        collector_number=c_obj.collector_number if c_obj else "",
+                        cmc=c_obj.cmc if c_obj else 0.0,
+                        type_line=c_obj.type_line if c_obj else "",
+                        is_commander=dc.is_commander,
+                        is_basic_land=dc.is_basic_land,
+                        image_url=scryfall_image_url(c_obj, c_obj.scryfall_id if c_obj else ""),
+                    )
+                )
+            deck_cards.sort(
+                key=lambda x: (
+                    0 if x.is_commander else (2 if ("land" in x.type_line.lower() or x.is_basic_land) else 1),
+                    x.cmc,
+                    x.name.lower(),
+                )
+            )
+            ui_deck.cards = deck_cards
 
         # Owned Commander-legal legends for the Build from Owned tab.
         owned_unique = owned_unique_printings(rows, catalog)

@@ -345,18 +345,16 @@ function renderDecks() {
 
   const ownedWrap = document.getElementById("owned-decks-wrap");
   if (owned.length) {
-    const upgMap = STATE.deck_upgrades || {};
     ownedWrap.innerHTML = `
       <div class="section-title">My Decks (${owned.length})</div>
       <table>
-        <thead><tr><th>Deck</th><th>Colors</th><th class="num">Cards</th><th class="num">Loose Upgrades</th></tr></thead>
+        <thead><tr><th>Deck</th><th>Colors</th><th class="num">Status</th></tr></thead>
         <tbody>
           ${owned.map(d => `
             <tr class="clickable" onclick="openDeckDetail('${esc(d.deck_id)}')">
               <td><strong>${esc(d.deck_name)}</strong> <span style="color:var(--muted);font-size:12px">· ${esc((d.commanders || []).join(" / "))}</span></td>
               <td>${renderPips(d.color_identity)}</td>
               <td class="num"><span class="pill good">100% Owned</span></td>
-              <td class="num">${(upgMap[d.deck_id] || []).length}</td>
             </tr>
           `).join("")}
         </tbody>
@@ -413,7 +411,6 @@ function openDeckDetail(deckId) {
   SELECTED_DECK_ID = deckId;
   const deck = (STATE.decks || []).find(d => d.deck_id === deckId);
   if (!deck) return;
-  DETAIL_SUBTAB = deck.missing_count === 0 ? "upgrades" : "swaps";
   UNSWAPPED_ONLY = false;
   document.getElementById("decks-list-view").style.display = "none";
   document.getElementById("deck-detail-view").style.display = "block";
@@ -425,56 +422,63 @@ function closeDeckDetail() {
   document.getElementById("decks-list-view").style.display = "block";
 }
 
-function setDetailSubtab(name) {
-  DETAIL_SUBTAB = name;
-  renderDeckDetail();
+async function copySavedDeck(deckId) {
+  const deck = (STATE.decks || []).find(d => d.deck_id === deckId);
+  if (!deck || !deck.cards || !deck.cards.length) return;
+  const lines = deck.cards.map(c =>
+    c.set_code && c.collector_number && !c.is_basic_land
+      ? `${c.quantity} ${c.name} (${c.set_code.toUpperCase()}) ${c.collector_number}`
+      : `${c.quantity} ${c.name}`
+  );
+  await navigator.clipboard.writeText(lines.join("\n") + "\n");
+  alert(`Copied ${deck.deck_name} to clipboard.`);
 }
 
 function renderDeckDetail() {
   const deck = (STATE.decks || []).find(d => d.deck_id === SELECTED_DECK_ID);
   if (!deck) return;
-  const upgrades = (STATE.deck_upgrades || {})[deck.deck_id] || [];
   const hasSwaps = deck.missing_count > 0;
-  const hasUpgrades = upgrades.length > 0;
+  const totalCards = (deck.cards || []).reduce((acc, c) => acc + (c.quantity || 1), 0);
 
   document.getElementById("deck-detail-head").innerHTML = `
     <div>
       <h2>${renderPips(deck.color_identity)} ${esc(deck.deck_name)}</h2>
       <div style="color:var(--muted);font-size:13px;margin-top:3px">
-        ${esc((deck.commanders || []).join(" / "))} · Owned <strong>${deck.owned_count}/${deck.total_nonbasic_cards}</strong>${
-          hasSwaps ? ` · After swaps: <strong>${deck.missing_after_swaps}</strong> gaps · Full missing: ${fmtUsd(deck.missing_cost_usd)}` : " · Complete"
+        ${esc((deck.commanders || []).join(" / "))} · ${
+          hasSwaps
+            ? `Owned <strong>${deck.owned_count}/${deck.total_nonbasic_cards}</strong> · After swaps: <strong>${deck.missing_after_swaps}</strong> gaps · Full missing: ${fmtUsd(deck.missing_cost_usd)}`
+            : `<strong>${totalCards || 100}</strong> cards · 100% Owned`
         }
       </div>
     </div>
-    ${hasSwaps && hasUpgrades ? `
-      <div class="subtabs">
-        <button class="subtab ${DETAIL_SUBTAB === 'swaps' ? 'active' : ''}" onclick="setDetailSubtab('swaps')">Missing &amp; Swaps (${deck.missing_count})</button>
-        <button class="subtab ${DETAIL_SUBTAB === 'upgrades' ? 'active' : ''}" onclick="setDetailSubtab('upgrades')">Loose Upgrades (${upgrades.length})</button>
-      </div>
-    ` : ""}
+    ${!hasSwaps && (deck.cards || []).length ? `<button onclick="copySavedDeck('${esc(deck.deck_id)}')">Copy List</button>` : ""}
   `;
 
   const ctrl = document.getElementById("deck-detail-controls");
   const body = document.getElementById("deck-detail-body");
 
-  if (DETAIL_SUBTAB === "upgrades") {
-    ctrl.innerHTML = `<span style="color:var(--muted);font-size:13px">Top loose-pile cards legal in ${esc(deck.deck_name)} that aren't in the list yet:</span>`;
-    if (!upgrades.length) {
-      body.innerHTML = '<div class="empty">No loose upgrades found for this deck.</div>';
+  if (!hasSwaps) {
+    ctrl.innerHTML = "";
+    const cards = deck.cards || [];
+    if (!cards.length) {
+      body.innerHTML = '<div class="empty">You own every card in this deck.</div>';
       return;
     }
-    body.innerHTML = '<div class="card-grid">' + upgrades.map(c => `
-      <div class="card-tile">
-        <a href="${esc(scryfallUrl(c.name, c.set_code, c.collector_number))}" target="_blank" rel="noopener noreferrer">
-          <img loading="lazy" src="${esc(c.image_url)}" alt="${esc(c.name)}" />
-        </a>
-        <div class="meta">
-          <div class="name">${cardLink(c.name, c.set_code, c.collector_number)}</div>
-          <div>${renderPips(c.color_identity)} <span class="pill good">${esc(c.location)}</span></div>
-          <div style="margin-top:4px;color:var(--muted)">MV ${c.cmc} · <strong>${fmtUsd(c.unit_usd)}</strong></div>
-        </div>
-      </div>
-    `).join("") + '</div>';
+    body.innerHTML = `
+      <table>
+        <thead><tr><th>Qty</th><th>Card</th><th class="num">MV</th><th>Type</th></tr></thead>
+        <tbody>
+          ${cards.map(c => `
+            <tr>
+              <td class="num">${c.quantity}</td>
+              <td><strong>${cardLink(c.name, c.set_code, c.collector_number)}</strong>${c.is_commander ? ' <span class="pill amber">Commander</span>' : ""}</td>
+              <td class="num">${c.is_basic_land || (c.type_line || "").toLowerCase().includes("land") ? "-" : c.cmc}</td>
+              <td style="color:var(--muted)">${esc(c.type_line)}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    `;
     return;
   }
 
