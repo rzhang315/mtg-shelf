@@ -55,6 +55,8 @@ from mtgshelf.scan.resolve import (
     resolve_scan_batch,
 )
 from mtgshelf.scan.schema import load_scan_batch, save_scan_batch
+from mtgshelf.ui.server import serve_ui
+from mtgshelf.ui.template import write_html_report
 
 SiteFormat = Literal["moxfield", "manabox", "archidekt", "text"]
 
@@ -999,3 +1001,75 @@ def build_deck_cmd(
     console.print(table)
     for note in built.notes:
         console.print(f"[yellow]Note:[/yellow] {note}")
+
+
+@app.command("ui")
+def ui_cmd(
+    host: Annotated[
+        str,
+        typer.Option("--host", help="Bind address (default: 127.0.0.1, localhost only)."),
+    ] = "127.0.0.1",
+    port: Annotated[
+        int,
+        typer.Option("--port", "-p", help="Local port for the web UI server."),
+    ] = 8765,
+    top_decks: Annotated[
+        int,
+        typer.Option("--top-decks", help="Maximum ranked decks included in the UI."),
+    ] = 50,
+    no_browser: Annotated[
+        bool,
+        typer.Option("--no-browser", help="Do not automatically open the default browser."),
+    ] = False,
+    data_dir: Annotated[
+        Path | None,
+        typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
+    ] = None,
+) -> None:
+    """Start a lightweight local web UI for Chrome (Collection, Rank, Swaps, Builder)."""
+    db_path = get_cards_db_path(data_dir)
+    if not db_path.exists():
+        console.print(f"[red]Card cache not found at {db_path}.[/red] Run `mtg cards sync`.")
+        raise typer.Exit(code=1)
+
+    console.print(
+        f"[green]Serving mtg-shelf UI[/green] at http://{host}:{port} "
+        f"(data: {get_data_dir(data_dir)}). Press Ctrl+C to stop."
+    )
+    serve_ui(
+        data_dir,
+        host=host,
+        port=port,
+        top_decks=top_decks,
+        open_browser=not no_browser,
+    )
+
+
+@app.command("report")
+def report_cmd(
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output",
+            "-o",
+            help="Path for the static HTML dashboard (defaults to <data_dir>/report.html).",
+        ),
+    ] = None,
+    top_decks: Annotated[
+        int,
+        typer.Option("--top-decks", help="Maximum ranked decks embedded in the report."),
+    ] = 50,
+    data_dir: Annotated[
+        Path | None,
+        typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
+    ] = None,
+) -> None:
+    """Generate a self-contained static HTML dashboard file (no server required)."""
+    db_path = get_cards_db_path(data_dir)
+    if not db_path.exists():
+        console.print(f"[red]Card cache not found at {db_path}.[/red] Run `mtg cards sync`.")
+        raise typer.Exit(code=1)
+
+    target = output or (get_data_dir(data_dir) / "report.html")
+    written = write_html_report(target, data_dir=data_dir, top_decks=top_decks)
+    console.print(f"[green]Wrote static HTML dashboard[/green] -> {written}")

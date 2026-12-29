@@ -94,6 +94,8 @@ mtg export --to moxfield --output moxfield_upload.csv
 | `mtg decks rank` | Ranks decks by missing non-basic cards, missing cards after swaps, and cheapest missing cost |
 | `mtg decks gaps <deck>` | Lists missing cards in a deck with up to 3 legal owned Commander swaps each |
 | `mtg build <commander>` | Drafts a 100-card Commander-legal list from owned cards only using role quotas |
+| `mtg ui` | Starts a local localhost web UI for Chrome (Collection, Deck Ranking, Owned Swaps, Builder) |
+| `mtg report` | Generates a self-contained static `report.html` dashboard (no server required) |
 
 ## Private Data Layout (`~/mtg-data/` or `$MTG_DATA_DIR`)
 

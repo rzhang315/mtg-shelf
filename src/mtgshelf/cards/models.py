@@ -84,6 +84,7 @@ class CardPrinting(BaseModel):
     price_usd_foil: float | None = None
     price_usd_etched: float | None = None
     released_at: str = ""
+    image_uri: str = ""
     is_basic_land: bool = False
 
     @classmethod
@@ -142,6 +143,16 @@ class CardPrinting(BaseModel):
         commander_legality = str(legalities.get("commander") or "not_legal")
 
         prices = raw.get("prices") or {}
+        image_uris = raw.get("image_uris") or {}
+        if not image_uris and faces:
+            image_uris = faces[0].get("image_uris") or {}
+        image_uri = str(
+            image_uris.get("normal")
+            or image_uris.get("small")
+            or image_uris.get("png")
+            or ""
+        )
+
         type_front = type_line.split("—", 1)[0].split("-", 1)[0]
         type_words = set(type_front.lower().split())
         is_basic_land = "basic" in type_words and "land" in type_words
@@ -172,5 +183,6 @@ class CardPrinting(BaseModel):
             price_usd_foil=_parse_optional_float(prices.get("usd_foil")),
             price_usd_etched=_parse_optional_float(prices.get("usd_etched")),
             released_at=str(raw.get("released_at") or ""),
+            image_uri=image_uri,
             is_basic_land=is_basic_land,
         )

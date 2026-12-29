@@ -8,7 +8,7 @@ from pathlib import Path
 
 from mtgshelf.cards.models import CardPrinting
 
-SCHEMA_VERSION = "1"
+SCHEMA_VERSION = "2"
 
 SCHEMA_SQL = """
 CREATE TABLE meta (
@@ -42,6 +42,7 @@ CREATE TABLE cards (
     price_usd_foil REAL,
     price_usd_etched REAL,
     released_at TEXT NOT NULL,
+    image_uri TEXT NOT NULL,
     is_basic_land INTEGER NOT NULL
 );
 """
@@ -80,9 +81,10 @@ INSERT OR REPLACE INTO cards (
     price_usd_foil,
     price_usd_etched,
     released_at,
+    image_uri,
     is_basic_land
 ) VALUES (
-    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
 );
 """
 
@@ -115,12 +117,14 @@ def card_to_row(card: CardPrinting) -> tuple[object, ...]:
         card.price_usd_foil,
         card.price_usd_etched,
         card.released_at,
+        card.image_uri,
         1 if card.is_basic_land else 0,
     )
 
 
 def row_to_card(row: sqlite3.Row) -> CardPrinting:
     """Deserialize a SQLite row into a ``CardPrinting`` model."""
+    keys = row.keys()
     return CardPrinting(
         scryfall_id=row["scryfall_id"],
         oracle_id=row["oracle_id"],
@@ -147,6 +151,7 @@ def row_to_card(row: sqlite3.Row) -> CardPrinting:
         price_usd_foil=row["price_usd_foil"],
         price_usd_etched=row["price_usd_etched"],
         released_at=row["released_at"],
+        image_uri=row["image_uri"] if "image_uri" in keys else "",
         is_basic_land=bool(row["is_basic_land"]),
     )
 

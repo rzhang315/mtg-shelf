@@ -14,15 +14,34 @@ FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
 @pytest.fixture(autouse=True)
 def _block_network_sockets(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Enforce AGENTS.md rule: tests must never make live network calls."""
+    """Enforce AGENTS.md rule: tests must never make external network calls."""
+    real_create_connection = socket.create_connection
+    real_connect = socket.socket.connect
 
-    def _forbid_network(*args: object, **kwargs: object) -> None:
+    def _is_loopback(address: object) -> bool:
+        if isinstance(address, tuple) and address:
+            return str(address[0]) in ("127.0.0.1", "localhost", "::1")
+        return False
+
+    def _guarded_create_connection(address: object, *args: object, **kwargs: object) -> object:
+        if _is_loopback(address):
+            return real_create_connection(address, *args, **kwargs)  # type: ignore[arg-type]
         raise RuntimeError(
-            "Network calls are forbidden in tests (AGENTS.md). Use local fixtures or MockTransport."
+            "External network calls are forbidden in tests (AGENTS.md). "
+            "Use local fixtures or MockTransport."
         )
 
-    monkeypatch.setattr(socket, "create_connection", _forbid_network)
-    monkeypatch.setattr(socket.socket, "connect", _forbid_network)
+    def _guarded_connect(self: socket.socket, address: object) -> None:
+        if _is_loopback(address):
+            real_connect(self, address)  # type: ignore[arg-type]
+            return
+        raise RuntimeError(
+            "External network calls are forbidden in tests (AGENTS.md). "
+            "Use local fixtures or MockTransport."
+        )
+
+    monkeypatch.setattr(socket, "create_connection", _guarded_create_connection)
+    monkeypatch.setattr(socket.socket, "connect", _guarded_connect)
 
 
 @pytest.fixture
