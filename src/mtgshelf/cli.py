@@ -21,12 +21,16 @@ from mtgshelf.cards.sync import (
     sync_cards,
 )
 from mtgshelf.collection.store import CollectionStore
-from mtgshelf.config import get_cards_db_path, get_data_dir, get_scans_dir
+from mtgshelf.config import get_cards_db_path, get_data_dir, get_decks_dir, get_scans_dir
+from mtgshelf.decks.ingest import ingest_deck_text
+from mtgshelf.decks.models import load_all_decks, save_deck
+from mtgshelf.decks.precons import import_precons_from_dir, sync_mtgjson_precons
 from mtgshelf.io.archidekt import export_archidekt_csv, parse_archidekt_csv
 from mtgshelf.io.common import resolve_import_rows
 from mtgshelf.io.manabox import export_manabox_csv, parse_manabox_csv
 from mtgshelf.io.moxfield import export_moxfield_csv, parse_moxfield_csv
 from mtgshelf.io.text import export_moxfield_text, parse_deck_text
+from mtgshelf.recommend.missing import owned_oracle_counts, rank_decks
 from mtgshelf.scan.gemini import (
     DEFAULT_GEMINI_MODEL,
     create_template_batch,
@@ -50,7 +54,12 @@ cards_app = typer.Typer(
     help="Sync and query the local Scryfall SQLite card cache.",
     no_args_is_help=True,
 )
+decks_app = typer.Typer(
+    help="Manage Commander decklists, precons, ranking, and owned swaps.",
+    no_args_is_help=True,
+)
 app.add_typer(cards_app, name="cards")
+app.add_typer(decks_app, name="decks")
 
 console = Console(soft_wrap=True)
 
@@ -653,4 +662,148 @@ def apply_batch_cmd(
         f"{summary.apply_result.cards_added} cards across "
         f"{summary.apply_result.rows_changed} row(s) -> {store.collection_path}"
     )
+
+
+@decks_app.command("add")
+def decks_add(
+    file: Annotated[
+        Path,
+        typer.Argument(help="Path to a pasted decklist text file."),
+    ],
+    name: Annotated[
+        str | None,
+        typer.Option("--name", help="Display name for the saved deck (defaults to file stem)."),
+    ] = None,
+    commander: Annotated[
+        list[str] | None,
+        typer.Option("--commander", "-c", help="Explicit commander card name (repeatable)."),
+    ] = None,
+    data_dir: Annotated[
+        Path | None,
+        typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
+    ] = None,
+) -> None:
+    """Parse a pasted decklist and save it under <data_dir>/decks/."""
+    if not file.exists():
+        console.print(f"[red]Deck file not found:[/red] {file}")
+        raise typer.Exit(code=1)
+
+    db_path = get_cards_db_path(data_dir)
+    if not db_path.exists():
+        console.print(f"[red]Card cache not found at {db_path}.[/red] Run `mtg cards sync`.")
+        raise typer.Exit(code=1)
+
+    deck_name = name.strip() if name else file.stem.replace("_", " ").replace("-", " ").title()
+    with CardCatalog(db_path) as catalog:
+        deck = ingest_deck_text(
+            file.read_text(encoding="utf-8"),
+            name=deck_name,
+            catalog=catalog,
+            commander_names=commander,
+        )
+
+    out_path = save_deck(deck, get_decks_dir(data_dir))
+    total_cards = sum(c.quantity for c in deck.all_cards())
+    console.print(
+        f"[green]Saved deck '{deck.name}'[/green] ({deck.deck_id}, {total_cards} cards, "
+        f"identity={''.join(deck.color_identity) or 'C'}) -> {out_path}"
+    )
+
+
+@decks_app.command("import-precons")
+def decks_import_precons(
+    from_dir: Annotated[
+        Path | None,
+        typer.Option("--from-dir", help="Load local MTGJSON precon .json files from a folder."),
+    ] = None,
+    limit: Annotated[
+        int | None,
+        typer.Option("--limit", help="Maximum number of MTGJSON precons to download."),
+    ] = None,
+    data_dir: Annotated[
+        Path | None,
+        typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
+    ] = None,
+) -> None:
+    """Import Commander preconstructed decks from a local folder or MTGJSON."""
+    db_path = get_cards_db_path(data_dir)
+    if not db_path.exists():
+        console.print(f"[red]Card cache not found at {db_path}.[/red] Run `mtg cards sync`.")
+        raise typer.Exit(code=1)
+
+    decks_dir = get_decks_dir(data_dir)
+    with CardCatalog(db_path) as catalog:
+        if from_dir is not None:
+            if not from_dir.exists():
+                console.print(f"[red]Directory not found:[/red] {from_dir}")
+                raise typer.Exit(code=1)
+            imported = import_precons_from_dir(from_dir, decks_dir, catalog)
+        else:
+            imported = sync_mtgjson_precons(decks_dir, catalog, limit=limit)
+
+    console.print(f"[green]Imported {len(imported)} Commander precon(s)[/green] -> {decks_dir}")
+
+
+@decks_app.command("rank")
+def decks_rank(
+    top: Annotated[
+        int | None,
+        typer.Option("--top", help="Show only the top N ranked decks."),
+    ] = None,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Print machine-readable JSON output."),
+    ] = False,
+    data_dir: Annotated[
+        Path | None,
+        typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
+    ] = None,
+) -> None:
+    """Rank saved decks and precons by missing non-basic cards and cheapest missing cost."""
+    db_path = get_cards_db_path(data_dir)
+    if not db_path.exists():
+        console.print(f"[red]Card cache not found at {db_path}.[/red] Run `mtg cards sync`.")
+        raise typer.Exit(code=1)
+
+    decks = load_all_decks(get_decks_dir(data_dir))
+    if not decks:
+        console.print("[yellow]No saved decks found.[/yellow] Run `mtg decks add` first.")
+        raise typer.Exit(code=1)
+
+    store = CollectionStore(data_dir)
+    rows = store.read_rows()
+    with CardCatalog(db_path) as catalog:
+        owned = owned_oracle_counts(rows, catalog)
+        ranked = rank_decks(decks, owned, catalog)
+
+    if top is not None:
+        ranked = ranked[:top]
+
+    if as_json:
+        typer.echo(json.dumps([item.model_dump(mode="json") for item in ranked], indent=2))
+        return
+
+    table = Table(title="Commander Deck Ranking (Fewest Missing Non-Basic Cards)")
+    table.add_column("#", justify="right")
+    table.add_column("Deck", style="bold")
+    table.add_column("ID", style="cyan")
+    table.add_column("Colors")
+    table.add_column("Owned", justify="right")
+    table.add_column("Missing", justify="right")
+    table.add_column("After Swaps", justify="right")
+    table.add_column("Missing $", justify="right")
+
+    for idx, summary in enumerate(ranked, start=1):
+        table.add_row(
+            str(idx),
+            summary.deck_name,
+            summary.deck_id,
+            "".join(summary.color_identity) or "C",
+            f"{summary.owned_count}/{summary.total_nonbasic_cards}",
+            str(summary.missing_count),
+            str(summary.missing_after_swaps),
+            f"${summary.missing_cost_usd:.2f}",
+        )
+    console.print(table)
+
 
