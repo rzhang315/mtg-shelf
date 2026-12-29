@@ -30,7 +30,11 @@ This file records the external API and format checks performed before writing St
   `Binder Name,Binder Type,Name,Set code,Set name,Collector number,Foil,Rarity,Quantity,ManaBox ID,Scryfall ID,Purchase price,Misprint,Altered,Condition,Language,Purchase price currency`
   - `Foil` is `normal`, `foil`, or `etched`.
   - Only `Binder Type == binder` rows represent owned storage (skip `list` / `deck` rows if exporting whole collection to avoid double-counting).
-- **Action before Step 2:** Export 1 real card from your own Moxfield and ManaBox accounts and drop them into `tests/fixtures/` to confirm exact quoting, condition strings, and foil values against live exports.
+- **Live Moxfield Deck Export (verified 2026-12-28):**
+  - Moxfield deck pages (`More -> Download / Export`) do **not** offer CSV export — they export **Moxfield Text format**:
+    `<qty> <Card Name> (<SET>) <collector_number>[ *F*]` (e.g., `1 Abrade (VOW) 139 *F*`, `9 Island (TLA) 283`, `1 Identity Thief (PEMN) 64 *F*`), supporting 3–4 character alphanumeric set codes (`2XM`, `2X2`, `PEMN`, `TLA`) and foil (`*F*`) / etched (`*E*`) markers.
+  - `mtg import <file> --from text` and `mtg export --to text` match this live format directly, while `moxfield` CSV handles the 13-column Collection export from Moxfield's Collection screen.
+- **Action before Step 2:** Export 1 real card from your own Moxfield Collection and ManaBox accounts if you want to lock additional live edge cases (custom tags, non-English rows, purchase prices) against your personal exports.
 
 ## 4. Attribution & Legal
 

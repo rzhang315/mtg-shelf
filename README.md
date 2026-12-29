@@ -16,7 +16,7 @@ flowchart LR
   H --> I[Owned swaps]
 ```
 
-## Quickstart (Step 1: Local Scryfall Card Cache & Lookup)
+## Quickstart
 
 Requires Python 3.11+.
 
@@ -25,20 +25,19 @@ Requires Python 3.11+.
 uv sync --extra dev
 # or: pip install -e ".[dev]"
 
-# Download Scryfall's default_cards bulk file (.jsonl.gz) and build ~/mtg-data/cache/cards.sqlite
+# Step 1: Download Scryfall's default_cards bulk file (.jsonl.gz) into ~/mtg-data/cache/cards.sqlite
 mtg cards sync
-
-# Inspect cache metadata
-mtg cards info
-
-# Resolve a specific printing by set + collector number
-mtg cards lookup --set cmr --number 472
-
-# Verify a set + collector number against an expected card name
 mtg cards lookup --set cmr --number 472 --name "Sol Ring"
 
-# List known printings by card name (also matches front face of double-faced cards)
-mtg cards lookup --name "Bala Ged Recovery"
+# Step 2: Import a Moxfield/ManaBox/Archidekt CSV or Moxfield deck text export
+mtg import my_deck.txt --from text --location "Binder 1"
+mtg status
+
+# Export back to Moxfield CSV, ManaBox CSV, Archidekt CSV, or Moxfield text
+mtg export --to moxfield --output moxfield_upload.csv
+
+# Reverse any batch cleanly via ledger.jsonl
+mtg undo <batch_id>
 ```
 
 Override the private data folder with `MTG_DATA_DIR`:
@@ -52,7 +51,7 @@ export MTG_DATA_DIR=~/my-mtg-data
 | Step | Scope | Status |
 |---|---|---|
 | 1 | Card cache (`cards.sqlite` from Scryfall `.jsonl.gz` bulk data) and lookup | Complete |
-| 2 | `collection.csv`, `ledger.jsonl`, `apply`/`undo`, Moxfield/ManaBox/Archidekt CSV import & export | Planned |
+| 2 | `collection.csv`, `ledger.jsonl`, `apply`/`undo`, Moxfield/ManaBox/Archidekt/text import & export | Complete |
 | 3 | Photo scan batch JSON, Scryfall resolver, interactive review | Planned |
 | 4 | Deck ingest, MTGJSON Commander precons, missing-card ranking | Planned |
 | 5 | Role tags (`oracle_tags` bulk + fallback), owned Commander swaps, 100-card builder | Planned |
