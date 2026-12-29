@@ -206,6 +206,7 @@
   <section id="panel-decks" class="panel active">
     <div id="decks-list-view">
       <div id="owned-decks-wrap"></div>
+      <div id="brew-decks-wrap"></div>
       <div class="section-title">Precons to Build Next</div>
       <div class="toolbar">
         <input id="deck-search" type="search" placeholder="Filter precons by name or commander..." oninput="renderDecks()" />
@@ -270,7 +271,7 @@ const IS_LIVE_SERVER = __IS_LIVE_SERVER__;
 let STATE = EMBEDDED_DATA;
 let COLLECTION_VIEW = "table";
 let SELECTED_DECK_ID = "";
-let DETAIL_SUBTAB = "swaps";
+let SELECTED_VERSION_IDS = [];
 let UNSWAPPED_ONLY = false;
 let ACTIVE_BUILD = null;
 let CMD_SEARCH_TIMER = null;
@@ -337,26 +338,48 @@ function dedupDecks(decks) {
   });
 }
 
+function groupByCommander(decks) {
+  const groups = new Map();
+  for (const d of decks) {
+    const cmd = (d.commanders && d.commanders.length) ? d.commanders.join(" / ") : d.deck_name;
+    if (!groups.has(cmd)) groups.set(cmd, []);
+    groups.get(cmd).push(d);
+  }
+  const result = [];
+  for (const [commander, versions] of groups.entries()) {
+    versions.sort((a, b) => (b.created_at || "").localeCompare(a.created_at || "") || a.deck_name.localeCompare(b.deck_name));
+    result.push({ commander, versions, latest: versions[0] });
+  }
+  result.sort((a, b) => (b.latest.created_at || "").localeCompare(a.latest.created_at || "") || a.commander.localeCompare(b.commander));
+  return result;
+}
+
 function renderDecks() {
   const all = dedupDecks(STATE.decks || []);
-  const owned = all.filter(d => d.missing_count === 0);
+  const myOwned = all.filter(d => d.missing_count === 0 && d.source !== "brew");
+  const brews = all.filter(d => d.source === "brew");
   const q = document.getElementById("deck-search").value.trim().toLowerCase();
   const sortMode = document.getElementById("deck-sort").value;
 
   const ownedWrap = document.getElementById("owned-decks-wrap");
-  if (owned.length) {
+  if (myOwned.length) {
+    const grouped = groupByCommander(myOwned);
     ownedWrap.innerHTML = `
-      <div class="section-title">My Decks (${owned.length})</div>
+      <div class="section-title">My Decks (${grouped.length})</div>
       <table>
-        <thead><tr><th>Deck</th><th>Colors</th><th class="num">Status</th></tr></thead>
+        <thead><tr><th>Commander</th><th>Latest Version</th><th>Colors</th><th class="num">Versions</th></tr></thead>
         <tbody>
-          ${owned.map(d => `
-            <tr class="clickable" onclick="openDeckDetail('${esc(d.deck_id)}')">
-              <td><strong>${esc(d.deck_name)}</strong> <span style="color:var(--muted);font-size:12px">· ${esc((d.commanders || []).join(" / "))}</span></td>
-              <td>${renderPips(d.color_identity)}</td>
-              <td class="num"><span class="pill good">100% Owned</span></td>
-            </tr>
-          `).join("")}
+          ${grouped.map(g => {
+            const ids = g.versions.map(v => v.deck_id);
+            return `
+              <tr class="clickable" onclick='openCommanderGroup(${JSON.stringify(ids)})'>
+                <td><strong>${esc(g.commander)}</strong></td>
+                <td style="color:var(--muted)">${esc(g.latest.deck_name)}</td>
+                <td>${renderPips(g.latest.color_identity)}</td>
+                <td class="num"><span class="pill good">${g.versions.length}</span></td>
+              </tr>
+            `;
+          }).join("")}
         </tbody>
       </table>
     `;
@@ -364,7 +387,33 @@ function renderDecks() {
     ownedWrap.innerHTML = "";
   }
 
-  let precons = all.filter(d => d.missing_count > 0);
+  const brewWrap = document.getElementById("brew-decks-wrap");
+  if (brews.length) {
+    const groupedBrews = groupByCommander(brews);
+    brewWrap.innerHTML = `
+      <div class="section-title">Owned Brew Ideas (${groupedBrews.length})</div>
+      <table>
+        <thead><tr><th>Commander</th><th>Deck Concept</th><th>Colors</th><th class="num">Status</th></tr></thead>
+        <tbody>
+          ${groupedBrews.map(g => {
+            const ids = g.versions.map(v => v.deck_id);
+            return `
+              <tr class="clickable" onclick='openCommanderGroup(${JSON.stringify(ids)})'>
+                <td><strong>${esc(g.commander)}</strong></td>
+                <td style="color:var(--muted)">${esc(g.latest.deck_name)}</td>
+                <td>${renderPips(g.latest.color_identity)}</td>
+                <td class="num"><span class="pill good">100% Owned</span></td>
+              </tr>
+            `;
+          }).join("")}
+        </tbody>
+      </table>
+    `;
+  } else {
+    brewWrap.innerHTML = "";
+  }
+
+  let precons = all.filter(d => d.missing_count > 0 && d.source !== "brew");
   if (q) {
     precons = precons.filter(d =>
       [d.deck_name, d.deck_id, ...(d.commanders || [])].join(" ").toLowerCase().includes(q)
@@ -407,7 +456,17 @@ function renderDecks() {
   `;
 }
 
+function openCommanderGroup(versionIds) {
+  SELECTED_VERSION_IDS = versionIds || [];
+  SELECTED_DECK_ID = SELECTED_VERSION_IDS[0] || "";
+  UNSWAPPED_ONLY = false;
+  document.getElementById("decks-list-view").style.display = "none";
+  document.getElementById("deck-detail-view").style.display = "block";
+  renderDeckDetail();
+}
+
 function openDeckDetail(deckId) {
+  SELECTED_VERSION_IDS = [deckId];
   SELECTED_DECK_ID = deckId;
   const deck = (STATE.decks || []).find(d => d.deck_id === deckId);
   if (!deck) return;
@@ -417,9 +476,21 @@ function openDeckDetail(deckId) {
   renderDeckDetail();
 }
 
+function selectDeckVersion(deckId) {
+  SELECTED_DECK_ID = deckId;
+  renderDeckDetail();
+}
+
 function closeDeckDetail() {
   document.getElementById("deck-detail-view").style.display = "none";
   document.getElementById("decks-list-view").style.display = "block";
+}
+
+function fmtShortDate(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 async function copySavedDeck(deckId) {
@@ -439,12 +510,18 @@ function renderDeckDetail() {
   if (!deck) return;
   const hasSwaps = deck.missing_count > 0;
   const totalCards = (deck.cards || []).reduce((acc, c) => acc + (c.quantity || 1), 0);
+  const versions = (SELECTED_VERSION_IDS || [])
+    .map(id => (STATE.decks || []).find(d => d.deck_id === id))
+    .filter(Boolean);
+  const cmdTitle = (deck.commanders && deck.commanders.length) ? deck.commanders.join(" / ") : deck.deck_name;
 
   document.getElementById("deck-detail-head").innerHTML = `
     <div>
-      <h2>${renderPips(deck.color_identity)} ${esc(deck.deck_name)}</h2>
+      <h2>${renderPips(deck.color_identity)} ${esc(versions.length > 1 ? cmdTitle : deck.deck_name)}</h2>
       <div style="color:var(--muted);font-size:13px;margin-top:3px">
-        ${esc((deck.commanders || []).join(" / "))} · ${
+        ${versions.length > 1 ? `<strong>${esc(deck.deck_name)}</strong>` : esc(cmdTitle)}${
+          deck.created_at && !hasSwaps ? ` · ${esc(fmtShortDate(deck.created_at))}` : ""
+        } · ${
           hasSwaps
             ? `Owned <strong>${deck.owned_count}/${deck.total_nonbasic_cards}</strong> · After swaps: <strong>${deck.missing_after_swaps}</strong> gaps · Full missing: ${fmtUsd(deck.missing_cost_usd)}`
             : `<strong>${totalCards || 100}</strong> cards · 100% Owned`
@@ -458,7 +535,11 @@ function renderDeckDetail() {
   const body = document.getElementById("deck-detail-body");
 
   if (!hasSwaps) {
-    ctrl.innerHTML = "";
+    ctrl.innerHTML = versions.length > 1
+      ? `<div class="subtabs">${versions.map((v, idx) =>
+          `<button class="subtab ${v.deck_id === deck.deck_id ? 'active' : ''}" onclick="selectDeckVersion('${esc(v.deck_id)}')">${esc(v.deck_name)}${idx === 0 ? " (Newest)" : ""}</button>`
+        ).join("")}</div>`
+      : "";
     const cards = deck.cards || [];
     if (!cards.length) {
       body.innerHTML = '<div class="empty">You own every card in this deck.</div>';

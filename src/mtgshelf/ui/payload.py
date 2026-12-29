@@ -116,6 +116,7 @@ class UIDeckEntry(BaseModel):
     deck_id: str
     deck_name: str
     source: str
+    created_at: str = ""
     commanders: list[str] = Field(default_factory=list)
     color_identity: list[str] = Field(default_factory=list)
     total_nonbasic_cards: int
@@ -326,13 +327,14 @@ def build_dashboard_payload(
             _enrich_deck_report(rep, catalog, include_items=True) for rep in limited_reports
         ]
 
-        # Attach full decklist cards for owned decks so clicking a deck shows its list cleanly.
+        # Attach created_at for all decks and full decklist cards for owned decks.
         deck_by_id = {d.deck_id: d for d in decks}
         for ui_deck in ui_decks:
-            if ui_deck.missing_count != 0:
-                continue
             raw_deck = deck_by_id.get(ui_deck.deck_id)
             if raw_deck is None:
+                continue
+            ui_deck.created_at = raw_deck.created_at
+            if ui_deck.missing_count != 0:
                 continue
             deck_cards: list[UIDeckCardItem] = []
             for dc in raw_deck.all_cards():
