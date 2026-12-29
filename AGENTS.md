@@ -4,7 +4,7 @@ Rules for coding agents working in `rzhang315/mtg-shelf`:
 
 ## Hard Invariants
 - Change `collection.csv` only through `CollectionStore.apply` (and `CollectionStore.undo`) so `ledger.jsonl` stays true.
-- Never guess a printing. If set + collector number cannot be uniquely matched with an agreeing card name, mark it `ambiguous` (or `name_only` / `not_found`) and ask the user.
+- Never guess a printing. If set + collector number cannot be uniquely matched with an agreeing card name (watch out for same-character variants like different *Saheeli* cards), mark it `ambiguous` (or `name_only` / `not_found`) and ask the user.
 - No network calls in tests. Use local fixtures under `tests/fixtures/` and `sample_data/` (`tests/conftest.py` blocks live sockets).
 - Keep personal data (`collection.csv`, `ledger.jsonl`, `scans/`, `decks/`, `cache/*.sqlite`) and personal card photos strictly out of this repo. Default data directory is `~/mtg-data/` (override with `MTG_DATA_DIR`).
 - Finish one build step and pass its acceptance check before starting the next.
@@ -18,9 +18,9 @@ Rules for coding agents working in `rzhang315/mtg-shelf`:
 - `src/mtgshelf/collection/`: `models.py`, `ledger.py`, `store.py` — transactional `collection.csv` + append-only `ledger.jsonl`.
 - `src/mtgshelf/io/`: `common.py`, `moxfield.py`, `manabox.py`, `archidekt.py`, `text.py` — CSV & Moxfield deck text import/export.
 - `src/mtgshelf/scan/`: `prompt.md`, `schema.py`, `gemini.py`, `resolve.py` — photo batch JSON, Gemini REST API, and strict Scryfall review/apply.
-- `src/mtgshelf/decks/`: `models.py`, `ingest.py`, `precons.py` — decklist ingestion and MTGJSON precon loader.
-- `src/mtgshelf/recommend/`: `missing.py`, `roles.py`, `substitute.py`, `build.py` — Oracle-ID gap analysis, Scryfall Oracle Tags + keyword fallback, legal owned swaps, and 100-card Commander builder (supports `allow_unowned_commander=True` for UI previews).
-- `src/mtgshelf/ui/`: `payload.py`, `server.py`, `template.py`, `dashboard.html` — minimal 3-tab master-detail localhost UI (`Decks` → click row for Swaps/Upgrades, `Build` with owned + unowned Scryfall commander search, `Collection` with direct Scryfall links). Keep button count minimal and `src/` compatible with Apple's signed Python 3.9 (`timezone.utc`, `Optional[...]` in Typer signatures).
+- `src/mtgshelf/decks/`: `models.py` (`Deck.summary` + `Deck.style_tags`, `all_cards()`), `ingest.py`, `precons.py` — decklist ingestion and MTGJSON precon loader.
+- `src/mtgshelf/recommend/`: `missing.py`, `roles.py`, `substitute.py`, `build.py` — Oracle-ID gap analysis, Scryfall Oracle Tags + keyword fallback, legal owned swaps, and 100-card Commander builder (`allow_unowned_commander=True`). For high-signal deck brews/upgrades, use **2-stage hybrid curation** (SQLite owned/color-identity coarse filter → LLM reading full oracle text, since pure tag-Jaccard creates false positives like generic `typal` matches); materialize upgrades as new named deck versions (thematic name, never `v2`) with `summary` + `style_tags`.
+- `src/mtgshelf/ui/`: `payload.py`, `server.py`, `template.py`, `dashboard.html` — minimal **2-tab** master-detail localhost UI (`Decks` keyed by commander with newest-first versions, ranked by fewest missing cards, style-tag filter, synergy summaries, opt-in unowned precons toggle, and inline Scryfall commander drafting; `Collection` with direct Scryfall links). Keep button count minimal and `src/` compatible with Apple's signed Python 3.9 (`timezone.utc`, `Optional[...]` in Typer signatures). Note: `dashboard.html` reloads per request, but `models.py`/`payload.py` edits require restarting `mtg ui`.
 - `src/mtgshelf/cli.py`: Typer entry point for `mtg`.
 
 ## Build Status (Steps 1–6 Complete)
