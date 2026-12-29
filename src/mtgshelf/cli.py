@@ -21,16 +21,29 @@ from mtgshelf.cards.sync import (
     sync_cards,
 )
 from mtgshelf.collection.store import CollectionStore
-from mtgshelf.config import get_cards_db_path, get_data_dir, get_decks_dir, get_scans_dir
+from mtgshelf.config import (
+    get_cards_db_path,
+    get_data_dir,
+    get_decks_dir,
+    get_oracle_tags_db_path,
+    get_scans_dir,
+)
 from mtgshelf.decks.ingest import ingest_deck_text
-from mtgshelf.decks.models import load_all_decks, save_deck
+from mtgshelf.decks.models import find_deck_by_id_or_name, load_all_decks, save_deck
 from mtgshelf.decks.precons import import_precons_from_dir, sync_mtgjson_precons
 from mtgshelf.io.archidekt import export_archidekt_csv, parse_archidekt_csv
 from mtgshelf.io.common import resolve_import_rows
 from mtgshelf.io.manabox import export_manabox_csv, parse_manabox_csv
 from mtgshelf.io.moxfield import export_moxfield_csv, parse_moxfield_csv
 from mtgshelf.io.text import export_moxfield_text, parse_deck_text
-from mtgshelf.recommend.missing import owned_oracle_counts, rank_decks
+from mtgshelf.recommend.build import build_commander_deck
+from mtgshelf.recommend.roles import (
+    RoleResolver,
+    build_oracle_tags_db_from_file,
+    load_recommend_config,
+    sync_oracle_tags,
+)
+from mtgshelf.recommend.substitute import find_swaps_for_deck, rank_decks_with_swaps
 from mtgshelf.scan.gemini import (
     DEFAULT_GEMINI_MODEL,
     create_template_batch,
@@ -431,9 +444,7 @@ def export_collection(
     if output is not None:
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(rendered, encoding="utf-8")
-        console.print(
-            f"[green]Exported {len(rows)} row(s)[/green] ({fmt}) -> {output}"
-        )
+        console.print(f"[green]Exported {len(rows)} row(s)[/green] ({fmt}) -> {output}")
     else:
         typer.echo(rendered, nl=False)
 
@@ -772,9 +783,12 @@ def decks_rank(
 
     store = CollectionStore(data_dir)
     rows = store.read_rows()
-    with CardCatalog(db_path) as catalog:
-        owned = owned_oracle_counts(rows, catalog)
-        ranked = rank_decks(decks, owned, catalog)
+    cfg = load_recommend_config(get_data_dir(data_dir))
+    with (
+        CardCatalog(db_path) as catalog,
+        RoleResolver(get_oracle_tags_db_path(data_dir)) as roles,
+    ):
+        ranked = rank_decks_with_swaps(decks, rows, catalog, roles, config=cfg)
 
     if top is not None:
         ranked = ranked[:top]
@@ -807,3 +821,181 @@ def decks_rank(
     console.print(table)
 
 
+@cards_app.command("sync-tags")
+def cards_sync_tags(
+    from_file: Annotated[
+        Path | None,
+        typer.Option(
+            "--from-file",
+            help="Build oracle_tags.sqlite from a local Scryfall oracle_tags file.",
+        ),
+    ] = None,
+    data_dir: Annotated[
+        Path | None,
+        typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
+    ] = None,
+) -> None:
+    """Download Scryfall's oracle_tags bulk file into local oracle_tags.sqlite."""
+    tags_db = get_oracle_tags_db_path(data_dir)
+    if from_file is not None:
+        if not from_file.exists():
+            console.print(f"[red]File not found:[/red] {from_file}")
+            raise typer.Exit(code=1)
+        count = build_oracle_tags_db_from_file(from_file, tags_db)
+        console.print(f"[green]Built Oracle Tags cache[/green] ({count:,} tag links) -> {tags_db}")
+        return
+
+    count = sync_oracle_tags(tags_db)
+    console.print(f"[green]Synced Oracle Tags[/green] ({count:,} tag links) -> {tags_db}")
+
+
+@decks_app.command("gaps")
+def decks_gaps(
+    deck_query: Annotated[
+        str,
+        typer.Argument(help="Deck ID, deck name, or path to a saved deck JSON."),
+    ],
+    limit: Annotated[
+        int,
+        typer.Option("--limit", "-k", help="Maximum owned swaps shown per missing card."),
+    ] = 3,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Print machine-readable JSON output."),
+    ] = False,
+    data_dir: Annotated[
+        Path | None,
+        typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
+    ] = None,
+) -> None:
+    """List missing cards in a deck with up to 3 legal owned Commander swaps each."""
+    db_path = get_cards_db_path(data_dir)
+    if not db_path.exists():
+        console.print(f"[red]Card cache not found at {db_path}.[/red] Run `mtg cards sync`.")
+        raise typer.Exit(code=1)
+
+    try:
+        deck = find_deck_by_id_or_name(get_decks_dir(data_dir), deck_query)
+    except (FileNotFoundError, ValueError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    store = CollectionStore(data_dir)
+    rows = store.read_rows()
+    cfg = load_recommend_config(get_data_dir(data_dir))
+    with (
+        CardCatalog(db_path) as catalog,
+        RoleResolver(get_oracle_tags_db_path(data_dir)) as roles,
+    ):
+        report = find_swaps_for_deck(
+            deck,
+            rows,
+            catalog,
+            roles,
+            config=cfg,
+            top_k=limit,
+        )
+
+    if as_json:
+        typer.echo(json.dumps(report.model_dump(mode="json"), indent=2))
+        return
+
+    s = report.summary
+    console.print(
+        f"[bold]{s.deck_name}[/bold] ({''.join(s.color_identity) or 'C'}) — "
+        f"Owned: {s.owned_count}/{s.total_nonbasic_cards}, "
+        f"Missing: {s.missing_count} (${s.missing_cost_usd:.2f}), "
+        f"After swaps: {s.missing_after_swaps}"
+    )
+    if not report.items:
+        console.print("[green]You already own every non-basic card in this deck![/green]")
+        return
+
+    table = Table(title=f"Missing Cards & Owned Swaps: {s.deck_name}")
+    table.add_column("Missing Card", style="bold")
+    table.add_column("USD", justify="right")
+    table.add_column("Roles")
+    table.add_column("Top Owned Swaps (Score)")
+
+    for item in report.items:
+        usd = f"${item.missing.cheapest_usd:.2f}" if item.missing.cheapest_usd is not None else "-"
+        roles_str = ", ".join(item.roles[:4]) if item.roles else "-"
+        if item.missing.is_commander:
+            swaps_str = "[yellow]Commander (no auto-swap)[/yellow]"
+        elif item.swaps:
+            swaps_str = "; ".join(f"{sw.name} ({sw.score:.2f})" for sw in item.swaps)
+        else:
+            swaps_str = "-"
+        table.add_row(item.missing.name, usd, roles_str, swaps_str)
+    console.print(table)
+
+
+@app.command("build")
+def build_deck_cmd(
+    commander: Annotated[
+        str,
+        typer.Argument(help="Commander card name (must be owned in collection.csv)."),
+    ],
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", "-o", help="Write drafted decklist in Moxfield text format."),
+    ] = None,
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Print machine-readable JSON output."),
+    ] = False,
+    data_dir: Annotated[
+        Path | None,
+        typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
+    ] = None,
+) -> None:
+    """Draft a 100-card Commander-legal list from owned cards only."""
+    db_path = get_cards_db_path(data_dir)
+    if not db_path.exists():
+        console.print(f"[red]Card cache not found at {db_path}.[/red] Run `mtg cards sync`.")
+        raise typer.Exit(code=1)
+
+    store = CollectionStore(data_dir)
+    rows = store.read_rows()
+    cfg = load_recommend_config(get_data_dir(data_dir))
+    with (
+        CardCatalog(db_path) as catalog,
+        RoleResolver(get_oracle_tags_db_path(data_dir)) as roles,
+    ):
+        try:
+            built = build_commander_deck(
+                commander,
+                rows,
+                catalog,
+                roles,
+                config=cfg,
+            )
+        except ValueError as exc:
+            console.print(f"[red]{exc}[/red]")
+            raise typer.Exit(code=1) from exc
+
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(built.to_moxfield_text(), encoding="utf-8")
+        console.print(
+            f"[green]Wrote {built.total_cards}-card list for {built.commander.name}[/green] "
+            f"-> {output}"
+        )
+        return
+
+    if as_json:
+        typer.echo(json.dumps(built.model_dump(mode="json"), indent=2))
+        return
+
+    console.print(
+        f"[bold]{built.commander.name}[/bold] ({''.join(built.color_identity) or 'C'}) — "
+        f"{built.total_cards}/100 owned cards"
+    )
+    table = Table(title="Role Breakdown")
+    table.add_column("Role", style="bold")
+    table.add_column("Count", justify="right")
+    for role_name in ("lands", "ramp", "draw", "removal", "wipe", "theme"):
+        table.add_row(role_name, str(built.role_counts.get(role_name, 0)))
+    console.print(table)
+    for note in built.notes:
+        console.print(f"[yellow]Note:[/yellow] {note}")

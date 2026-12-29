@@ -20,6 +20,8 @@ htmlcov/
 # Personal collection data, caches, and photos must NEVER be committed
 # (Live personal data belongs in ~/mtg-data/ or $MTG_DATA_DIR outside this repo)
 collection.csv
+!sample_data/collection.csv
+!sample_data/**
 ledger.jsonl
 inbox/
 scans/

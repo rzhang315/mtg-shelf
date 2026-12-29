@@ -34,6 +34,11 @@ def get_cards_db_path(data_dir: Path | str | None = None) -> Path:
     return get_cache_dir(data_dir) / "cards.sqlite"
 
 
+def get_oracle_tags_db_path(data_dir: Path | str | None = None) -> Path:
+    """Return the local SQLite Oracle Tags cache path (`<data_dir>/cache/oracle_tags.sqlite`)."""
+    return get_cache_dir(data_dir) / "oracle_tags.sqlite"
+
+
 def get_scans_dir(data_dir: Path | str | None = None) -> Path:
     """Return the scan batch JSON directory (`<data_dir>/scans`)."""
     return get_data_dir(data_dir) / "scans"
