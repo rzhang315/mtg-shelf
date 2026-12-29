@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Local-first Magic: The Gathering collection CLI, photo-scan resolver, and Commander deck gap/swap recommender."
 readme = "README.md"
 license = { file = "LICENSE" }
-requires-python = ">=3.11"
+requires-python = ">=3.9"
 authors = [{ name = "Ruo Zhang" }]
 keywords = ["magic-the-gathering", "mtg", "commander", "edh", "scryfall", "cli"]
 classifiers = [
@@ -16,6 +16,7 @@ classifiers = [
   "Environment :: Console",
   "License :: OSI Approved :: MIT License",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
 ]
@@ -47,7 +48,7 @@ addopts = "-ra"
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py39"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

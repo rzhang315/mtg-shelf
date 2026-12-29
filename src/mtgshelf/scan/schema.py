@@ -7,14 +7,14 @@ import json
 import os
 import tempfile
 from datetime import datetime, timezone
-
-UTC = timezone.utc
 from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from mtgshelf.collection.models import Condition, Finish
+
+UTC = timezone.utc
 
 ScanMatchStatus = Literal["pending", "exact", "name_only", "ambiguous", "not_found"]
 

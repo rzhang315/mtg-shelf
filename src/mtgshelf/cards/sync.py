@@ -10,8 +10,6 @@ import sqlite3
 import tempfile
 from collections.abc import Iterator
 from datetime import datetime, timezone
-
-UTC = timezone.utc
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +26,8 @@ from mtgshelf.cards.db import (
     read_db_metadata,
 )
 from mtgshelf.cards.models import CardPrinting
+
+UTC = timezone.utc
 
 SCRYFALL_BULK_API_URL = "https://api.scryfall.com/bulk-data"
 DEFAULT_BULK_TYPE = "default_cards"

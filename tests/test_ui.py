@@ -87,19 +87,27 @@ def test_mtg_ui_localhost_server_endpoints(tmp_path: Path) -> None:
             assert payload["total_cards"] == 200
             assert payload["deck_count"] == 2
             assert payload["decks"][0]["deck_name"] == "Vault of Shadows"
+            # Both owned and unowned decks must populate full cards list for unified inner UI.
+            assert len(payload["decks"][0]["cards"]) > 0
+            assert any(c["owned"] is False for c in payload["decks"][0]["cards"])
 
             build_resp = client.get(
                 f"{base}/api/build",
                 params={"commander": "Veyran of the Vault"},
             )
             assert build_resp.status_code == 200
-            assert build_resp.json()["total_cards"] == 100
-            assert build_resp.json()["commander_owned"] is True
+            built_json = build_resp.json()
+            assert built_json["total_cards"] == 100
+            assert built_json["commander_owned"] is True
+            assert built_json["commander"]["image_url"]
 
             cmd_resp = client.get(f"{base}/api/commanders", params={"q": "veyran"})
             assert cmd_resp.status_code == 200
             cmd_results = cmd_resp.json()["results"]
-            assert any(c["name"] == "Veyran of the Vault" and c["owned"] is True for c in cmd_results)
+            assert any(
+                c["name"] == "Veyran of the Vault" and c["owned"] is True
+                for c in cmd_results
+            )
 
             exp_resp = client.get(f"{base}/api/export", params={"to": "moxfield"})
             assert exp_resp.status_code == 200

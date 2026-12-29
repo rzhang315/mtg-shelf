@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-
-UTC = timezone.utc
 from pathlib import Path
 
 from pydantic import BaseModel, Field
@@ -30,6 +28,8 @@ from mtgshelf.recommend.substitute import (
     find_swaps_for_deck,
     owned_unique_printings,
 )
+
+UTC = timezone.utc
 
 
 def scryfall_image_url(card: CardPrinting | None, scryfall_id: str) -> str:
@@ -109,6 +109,8 @@ class UIDeckCardItem(BaseModel):
     type_line: str = ""
     is_commander: bool = False
     is_basic_land: bool = False
+    owned: bool = True
+    price_usd: float | None = None
     image_url: str = ""
 
 
@@ -329,7 +331,8 @@ def build_dashboard_payload(
             _enrich_deck_report(rep, catalog, include_items=True) for rep in limited_reports
         ]
 
-        # Attach created_at for all decks and full decklist cards for owned decks.
+        # Attach created_at, summary, style_tags, and full decklist cards for ALL decks
+        # (both owned and unowned) so the inner page UI stays 100% consistent.
         deck_by_id = {d.deck_id: d for d in decks}
         for ui_deck in ui_decks:
             raw_deck = deck_by_id.get(ui_deck.deck_id)
@@ -338,8 +341,14 @@ def build_dashboard_payload(
             ui_deck.created_at = raw_deck.created_at
             ui_deck.summary = raw_deck.summary
             ui_deck.style_tags = list(raw_deck.style_tags)
-            if ui_deck.missing_count != 0:
-                continue
+
+            missing_by_oracle: dict[str, UIMissingCard] = {}
+            missing_by_name: dict[str, UIMissingCard] = {}
+            for m_item in ui_deck.missing_items:
+                if m_item.oracle_id:
+                    missing_by_oracle[m_item.oracle_id] = m_item
+                missing_by_name[m_item.name.strip().lower()] = m_item
+
             deck_cards: list[UIDeckCardItem] = []
             for dc in raw_deck.all_cards():
                 c_obj: CardPrinting | None = None
@@ -353,6 +362,18 @@ def build_dashboard_payload(
                     found_n = catalog.find_by_name(dc.name)
                     if found_n:
                         c_obj = found_n[0]
+
+                oid = (c_obj.oracle_id if c_obj else None) or dc.oracle_id
+                m_match = (
+                    (missing_by_oracle.get(oid) if oid else None)
+                    or missing_by_name.get(dc.name.strip().lower())
+                )
+                is_owned = dc.is_basic_land or m_match is None
+                unit_price = (
+                    m_match.cheapest_usd
+                    if (m_match is not None and m_match.cheapest_usd is not None)
+                    else (c_obj.price_usd if c_obj else None)
+                )
                 deck_cards.append(
                     UIDeckCardItem(
                         quantity=dc.quantity,
@@ -363,12 +384,17 @@ def build_dashboard_payload(
                         type_line=c_obj.type_line if c_obj else "",
                         is_commander=dc.is_commander,
                         is_basic_land=dc.is_basic_land,
+                        owned=is_owned,
+                        price_usd=unit_price,
                         image_url=scryfall_image_url(c_obj, c_obj.scryfall_id if c_obj else ""),
                     )
                 )
             deck_cards.sort(
                 key=lambda x: (
-                    0 if x.is_commander else (2 if ("land" in x.type_line.lower() or x.is_basic_land) else 1),
+                    0
+                    if x.is_commander
+                    else (2 if ("land" in x.type_line.lower() or x.is_basic_land) else 1),
+                    0 if not x.owned else 1,
                     x.cmc,
                     x.name.lower(),
                 )
@@ -404,7 +430,10 @@ def build_dashboard_payload(
         ]
 
         # Loose-card upgrade suggestions for owned / close decks.
-        core_roles = {"ramp", "draw", "removal", "wipe", "counterspell", "tutor", "protection", "card advantage"}
+        core_roles = {
+            "ramp", "draw", "removal", "wipe", "counterspell", "tutor", "protection",
+            "card advantage",
+        }
         deck_by_id = {d.deck_id: d for d in decks}
         loose_candidates: list[UICollectionItem] = []
         seen_loose_oracle: set[str] = set()

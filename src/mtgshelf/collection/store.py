@@ -11,8 +11,6 @@ import csv
 import os
 import tempfile
 from datetime import datetime, timezone
-
-UTC = timezone.utc
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -31,6 +29,8 @@ from mtgshelf.collection.models import (
     Finish,
 )
 from mtgshelf.config import get_data_dir
+
+UTC = timezone.utc
 
 
 class PendingAddition(BaseModel):

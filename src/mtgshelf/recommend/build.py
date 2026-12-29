@@ -36,6 +36,7 @@ class BuiltDeckSlot(BaseModel):
     role: str
     cmc: float = 0.0
     type_line: str = ""
+    image_url: str = ""
 
 
 class BuiltCommanderDeck(BaseModel):
@@ -81,6 +82,11 @@ def _rank_key(card: CardPrinting) -> tuple[int, float, str]:
 
 
 def _slot_from_card(card: CardPrinting, *, role: str, quantity: int = 1) -> BuiltDeckSlot:
+    img = card.image_uri or (
+        f"https://api.scryfall.com/cards/{card.scryfall_id}?format=image&version=normal"
+        if card.scryfall_id
+        else ""
+    )
     return BuiltDeckSlot(
         name=card.name,
         set_code=card.set_code,
@@ -91,6 +97,7 @@ def _slot_from_card(card: CardPrinting, *, role: str, quantity: int = 1) -> Buil
         role=role,
         cmc=card.cmc,
         type_line=card.type_line,
+        image_url=img,
     )
 
 

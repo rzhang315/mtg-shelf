@@ -3,10 +3,8 @@
 import hashlib
 import json
 from datetime import datetime, timezone
-
-UTC = timezone.utc
 from pathlib import Path
-from typing import Annotated, List, Literal, Optional
+from typing import Annotated, Literal, Optional
 
 import typer
 from rich.console import Console
@@ -57,6 +55,8 @@ from mtgshelf.scan.resolve import (
 from mtgshelf.scan.schema import load_scan_batch, save_scan_batch
 from mtgshelf.ui.server import serve_ui
 from mtgshelf.ui.template import write_html_report
+
+UTC = timezone.utc
 
 SiteFormat = Literal["moxfield", "manabox", "archidekt", "text"]
 
@@ -503,7 +503,7 @@ def collection_status(
 @app.command("scan")
 def scan_photos(
     photos: Annotated[
-        List[Path],
+        list[Path],
         typer.Argument(help="One or more card photo paths to scan."),
     ],
     template: Annotated[
@@ -688,7 +688,7 @@ def decks_add(
         typer.Option("--name", help="Display name for the saved deck (defaults to file stem)."),
     ] = None,
     commander: Annotated[
-        Optional[List[str]],
+        Optional[list[str]],
         typer.Option("--commander", "-c", help="Explicit commander card name (repeatable)."),
     ] = None,
     data_dir: Annotated[

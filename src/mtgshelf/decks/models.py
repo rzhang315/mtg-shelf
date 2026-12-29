@@ -7,11 +7,11 @@ import os
 import re
 import tempfile
 from datetime import datetime, timezone
-
-UTC = timezone.utc
 from pathlib import Path
 
 from pydantic import BaseModel, Field
+
+UTC = timezone.utc
 
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
 
