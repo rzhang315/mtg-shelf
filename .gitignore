@@ -1,0 +1,40 @@
+# Python / tooling
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Local secrets & env
+.env
+.env.*
+
+# Personal collection data, caches, and photos must NEVER be committed
+# (Live personal data belongs in ~/mtg-data/ or $MTG_DATA_DIR outside this repo)
+collection.csv
+ledger.jsonl
+inbox/
+scans/
+cache/
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.jsonl.gz
+!tests/fixtures/*.jsonl.gz
+*.jpg
+*.jpeg
+*.png
+*.heic
+*.webp
+!tests/fixtures/**
