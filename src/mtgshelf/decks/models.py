@@ -31,6 +31,7 @@ class DeckCard(BaseModel):
     scryfall_id: str | None = None
     is_commander: bool = False
     is_basic_land: bool = False
+    note: str = ""
 
 
 class Deck(BaseModel):

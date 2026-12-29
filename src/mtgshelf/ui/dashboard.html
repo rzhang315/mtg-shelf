@@ -143,6 +143,18 @@
   }
   .card-tile .meta { padding: 10px 12px; font-size: 12.5px; }
   .card-tile .name { font-weight: 700; font-size: 13.5px; margin-bottom: 4px; }
+  .card-note {
+    margin-top: 6px; padding-top: 5px; border-top: 1px dashed var(--border);
+    font-size: 11.5px; line-height: 1.35; color: var(--amber); font-style: italic;
+  }
+  .color-section { margin-bottom: 22px; }
+  .color-section-head {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--muted); margin: 0 0 10px; padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .color-section-head .count { font-weight: 500; opacity: 0.85; }
   .gap-card {
     background: var(--surface); border: 1px solid var(--border);
     border-radius: var(--radius); padding: 14px; margin-bottom: 14px;
@@ -595,69 +607,144 @@ async function copyDraftDeck() {
   alert(`Copied ${ACTIVE_DRAFT.commander.name} draft to clipboard.`);
 }
 
+const WUBRG_ORDER = { W: 0, U: 1, B: 2, R: 3, G: 4 };
+const MONO_LABELS = { W: "White", U: "Blue", B: "Black", R: "Red", G: "Green" };
+
+function cardColorBucket(c) {
+  if (c.is_commander) {
+    return { rank: 0, sub: "", key: "commander", label: "Commander", pips: [] };
+  }
+  const frontType = String(c.type_line || "").split("//")[0].toLowerCase();
+  if (c.is_basic_land || frontType.includes("land")) {
+    return { rank: 9, sub: c.is_basic_land ? "1" : "0", key: "lands", label: "Lands", pips: [] };
+  }
+  const cols = [...new Set((c.colors || []).filter(ch => ch in WUBRG_ORDER))]
+    .sort((a, b) => WUBRG_ORDER[a] - WUBRG_ORDER[b]);
+  if (cols.length === 1) {
+    const ch = cols[0];
+    return { rank: 1 + WUBRG_ORDER[ch], sub: ch, key: "mono-" + ch, label: MONO_LABELS[ch], pips: [ch] };
+  }
+  if (cols.length === 2) {
+    return { rank: 6, sub: cols.join(""), key: "multi-2", label: "Multicolor (2-Color)", pips: [] };
+  }
+  if (cols.length >= 3) {
+    return { rank: 7, sub: cols.length + cols.join(""), key: "multi-3", label: "Triple / 3+ Colors", pips: [] };
+  }
+  return { rank: 8, sub: "", key: "colorless", label: "Colorless", pips: ["C"] };
+}
+
+function groupCardsByColor(cards) {
+  const enriched = cards.map(c => ({ c, b: cardColorBucket(c) }));
+  enriched.sort((a, b) =>
+    a.b.rank - b.b.rank ||
+    a.b.sub.localeCompare(b.b.sub) ||
+    (Number(a.c.cmc || 0) - Number(b.c.cmc || 0)) ||
+    String(a.c.name || "").localeCompare(String(b.c.name || ""))
+  );
+  const groups = [];
+  const byKey = new Map();
+  for (const item of enriched) {
+    let g = byKey.get(item.b.key);
+    if (!g) {
+      g = { key: item.b.key, label: item.b.label, pips: item.b.pips, cards: [] };
+      byKey.set(item.b.key, g);
+      groups.push(g);
+    }
+    g.cards.push(item.c);
+  }
+  return groups;
+}
+
 // Shared unified card renderer used by Owned Decks, Unowned Precons, and Drafted Commanders
 function renderDeckCardsUnified(cards, { missingByName = new Map(), showOwnership = false, showRole = false } = {}) {
   if (!cards.length) return '<div class="empty">No matching cards.</div>';
+  const groups = groupCardsByColor(cards);
 
   if (DECK_VIEW === "grid") {
-    return '<div class="card-grid">' + cards.map(c => {
-      const mInfo = missingByName.get((c.name || "").trim().toLowerCase());
-      const isMissing = c.owned === false;
-      const swapCount = (mInfo && mInfo.swaps) ? mInfo.swaps.length : 0;
-      const statusPill = c.is_commander
-        ? '<span class="pill amber">Commander</span>'
-        : (showOwnership
-          ? (isMissing
-            ? `<span class="pill amber">Missing · ${fmtUsd(c.price_usd)}</span>${swapCount ? `<span class="pill good">${swapCount} swap${swapCount > 1 ? 's' : ''}</span>` : ''}`
-            : '<span class="pill good">Owned</span>')
-          : (showRole && c.role ? `<span class="pill">${esc(c.role)}</span>` : ''));
-      const mvText = (c.is_basic_land || (c.type_line || "").toLowerCase().includes("land")) ? "Land" : `MV ${c.cmc}`;
-      return `
-        <div class="card-tile ${isMissing ? 'missing-tile' : ''}">
-          ${cardImgTag(c.image_url, c.name, c.set_code, c.collector_number, "")}
-          <div class="meta">
-            <div class="name">${c.quantity > 1 ? c.quantity + "x " : ""}${cardLink(c.name, c.set_code, c.collector_number)}</div>
-            <div>${statusPill} <span class="pill">${esc(mvText)}</span></div>
-            <div style="margin-top:3px;color:var(--muted);font-size:12px">${esc(c.type_line || "")}</div>
+    return groups.map(g => {
+      const qtySum = g.cards.reduce((acc, c) => acc + (c.quantity || 1), 0);
+      const pipsHtml = g.pips.length ? renderPips(g.pips) : "";
+      const tilesHtml = g.cards.map(c => {
+        const mInfo = missingByName.get((c.name || "").trim().toLowerCase());
+        const isMissing = c.owned === false;
+        const swapCount = (mInfo && mInfo.swaps) ? mInfo.swaps.length : 0;
+        const statusPill = c.is_commander
+          ? '<span class="pill amber">Commander</span>'
+          : (showOwnership
+            ? (isMissing
+              ? `<span class="pill amber">Missing · ${fmtUsd(c.price_usd)}</span>${swapCount ? `<span class="pill good">${swapCount} swap${swapCount > 1 ? 's' : ''}</span>` : ''}`
+              : '<span class="pill good">Owned</span>')
+            : (showRole && c.role ? `<span class="pill">${esc(c.role)}</span>` : ''));
+        const frontType = String(c.type_line || "").split("//")[0].toLowerCase();
+        const mvText = (c.is_basic_land || frontType.includes("land")) ? "Land" : `MV ${c.cmc}`;
+        const colorPips = (g.key === "multi-2" || g.key === "multi-3") && (c.colors || []).length
+          ? renderPips(c.colors) + " "
+          : "";
+        const noteHtml = c.note ? `<div class="card-note">${esc(c.note)}</div>` : "";
+        return `
+          <div class="card-tile ${isMissing ? 'missing-tile' : ''}">
+            ${cardImgTag(c.image_url, c.name, c.set_code, c.collector_number, "")}
+            <div class="meta">
+              <div class="name">${c.quantity > 1 ? c.quantity + "x " : ""}${cardLink(c.name, c.set_code, c.collector_number)}</div>
+              <div>${colorPips}${statusPill} <span class="pill">${esc(mvText)}</span></div>
+              <div style="margin-top:3px;color:var(--muted);font-size:12px">${esc(c.type_line || "")}</div>
+              ${noteHtml}
+            </div>
           </div>
+        `;
+      }).join("");
+      return `
+        <div class="color-section">
+          <div class="color-section-head">${pipsHtml}<span>${esc(g.label)}</span><span class="count">(${qtySum})</span></div>
+          <div class="card-grid">${tilesHtml}</div>
         </div>
       `;
-    }).join("") + '</div>';
+    }).join("");
   }
 
-  return `
-    <table>
-      <thead><tr>
-        <th>Qty</th><th>Card</th>${showRole ? '<th>Role</th>' : ''}${showOwnership ? '<th>Status</th>' : ''}<th class="num">MV</th><th>Type</th>
-      </tr></thead>
-      <tbody>
-        ${cards.map(c => {
-          const isMissing = c.owned === false;
-          const statusCell = showOwnership
-            ? `<td>${isMissing ? `<span class="pill amber">Missing · ${fmtUsd(c.price_usd)}</span>` : '<span class="pill good">Owned</span>'}</td>`
-            : "";
-          const roleCell = showRole ? `<td><span class="pill">${esc(c.role || "")}</span></td>` : "";
-          const mvText = (c.is_basic_land || (c.type_line || "").toLowerCase().includes("land")) ? "-" : c.cmc;
-          return `
-            <tr>
-              <td class="num">${c.quantity}</td>
-              <td>
-                <div style="display:flex;align-items:center;gap:10px">
-                  ${c.image_url ? cardImgTag(c.image_url, c.name, c.set_code, c.collector_number, "thumb") : ""}
-                  <div>
-                    <strong>${cardLink(c.name, c.set_code, c.collector_number)}</strong>${c.is_commander ? ' <span class="pill amber">Commander</span>' : ""}
-                  </div>
-                </div>
-              </td>
-              ${roleCell}${statusCell}
-              <td class="num">${mvText}</td>
-              <td style="color:var(--muted)">${esc(c.type_line)}</td>
-            </tr>
-          `;
-        }).join("")}
-      </tbody>
-    </table>
-  `;
+  return groups.map(g => {
+    const qtySum = g.cards.reduce((acc, c) => acc + (c.quantity || 1), 0);
+    const pipsHtml = g.pips.length ? renderPips(g.pips) : "";
+    return `
+      <div class="color-section">
+        <div class="color-section-head">${pipsHtml}<span>${esc(g.label)}</span><span class="count">(${qtySum})</span></div>
+        <table>
+          <thead><tr>
+            <th>Qty</th><th>Card</th>${showRole ? '<th>Role</th>' : ''}${showOwnership ? '<th>Status</th>' : ''}<th class="num">MV</th><th>Type</th>
+          </tr></thead>
+          <tbody>
+            ${g.cards.map(c => {
+              const isMissing = c.owned === false;
+              const statusCell = showOwnership
+                ? `<td>${isMissing ? `<span class="pill amber">Missing · ${fmtUsd(c.price_usd)}</span>` : '<span class="pill good">Owned</span>'}</td>`
+                : "";
+              const roleCell = showRole ? `<td><span class="pill">${esc(c.role || "")}</span></td>` : "";
+              const frontType = String(c.type_line || "").split("//")[0].toLowerCase();
+              const mvText = (c.is_basic_land || frontType.includes("land")) ? "-" : c.cmc;
+              const noteHtml = c.note ? `<div class="card-note" style="border-top:none;padding-top:2px;margin-top:2px">${esc(c.note)}</div>` : "";
+              return `
+                <tr>
+                  <td class="num">${c.quantity}</td>
+                  <td>
+                    <div style="display:flex;align-items:center;gap:10px">
+                      ${c.image_url ? cardImgTag(c.image_url, c.name, c.set_code, c.collector_number, "thumb") : ""}
+                      <div>
+                        <strong>${cardLink(c.name, c.set_code, c.collector_number)}</strong>${c.is_commander ? ' <span class="pill amber">Commander</span>' : ""}
+                        ${noteHtml}
+                      </div>
+                    </div>
+                  </td>
+                  ${roleCell}${statusCell}
+                  <td class="num">${mvText}</td>
+                  <td style="color:var(--muted)">${esc(c.type_line)}</td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }).join("");
 }
 
 function renderSwapsList(deck, unswappedOnly) {
@@ -800,19 +887,18 @@ function renderDeckDetail() {
     ? `<div class="subtabs">
         <button class="subtab ${DECK_FILTER === 'all' ? 'active' : ''}" onclick="setDeckFilter('all')">All Cards (${totalCards || 100})</button>
         <button class="subtab ${DECK_FILTER === 'swaps' ? 'active' : ''}" onclick="setDeckFilter('swaps')">Missing &amp; Swaps (${deck.missing_count})</button>
-        <button class="subtab ${DECK_FILTER === 'unswapped' ? 'active' : ''}" onclick="setDeckFilter('unswapped')">Unswapped (${deck.missing_after_swaps})</button>
         <button class="subtab ${DECK_FILTER === 'owned' ? 'active' : ''}" onclick="setDeckFilter('owned')">Owned (${cards.filter(c => c.owned !== false).reduce((a, c) => a + (c.quantity || 1), 0)})</button>
       </div>`
     : "";
 
-  const showViewToggle = !(hasMissing && (DECK_FILTER === "swaps" || DECK_FILTER === "unswapped"));
+  const showViewToggle = !(hasMissing && DECK_FILTER === "swaps");
   ctrl.innerHTML = `
     <div class="toolbar-group">${versionTabs}${filterTabs}</div>
     ${showViewToggle ? `<button onclick="toggleDeckView()">${DECK_VIEW === "grid" ? "Table" : "Art Grid"}</button>` : ""}
   `;
 
-  if (hasMissing && (DECK_FILTER === "swaps" || DECK_FILTER === "unswapped")) {
-    body.innerHTML = renderSwapsList(deck, DECK_FILTER === "unswapped");
+  if (hasMissing && DECK_FILTER === "swaps") {
+    body.innerHTML = renderSwapsList(deck, false);
     return;
   }
 

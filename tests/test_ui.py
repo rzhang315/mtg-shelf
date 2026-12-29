@@ -88,8 +88,11 @@ def test_mtg_ui_localhost_server_endpoints(tmp_path: Path) -> None:
             assert payload["deck_count"] == 2
             assert payload["decks"][0]["deck_name"] == "Vault of Shadows"
             # Both owned and unowned decks must populate full cards list for unified inner UI.
-            assert len(payload["decks"][0]["cards"]) > 0
-            assert any(c["owned"] is False for c in payload["decks"][0]["cards"])
+            deck_cards = payload["decks"][0]["cards"]
+            assert len(deck_cards) > 0
+            assert deck_cards[0]["is_commander"] is True
+            assert "colors" in deck_cards[0] and "note" in deck_cards[0]
+            assert any(c["owned"] is False for c in deck_cards)
 
             build_resp = client.get(
                 f"{base}/api/build",

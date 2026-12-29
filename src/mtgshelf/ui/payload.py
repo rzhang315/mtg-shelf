@@ -107,11 +107,36 @@ class UIDeckCardItem(BaseModel):
     collector_number: str = ""
     cmc: float = 0.0
     type_line: str = ""
+    colors: list[str] = Field(default_factory=list)
+    color_identity: list[str] = Field(default_factory=list)
     is_commander: bool = False
     is_basic_land: bool = False
     owned: bool = True
     price_usd: float | None = None
+    note: str = ""
     image_url: str = ""
+
+
+_WUBRG_ORDER: dict[str, int] = {"W": 0, "U": 1, "B": 2, "R": 3, "G": 4}
+
+
+def _deck_card_color_sort_key(item: UIDeckCardItem) -> tuple[int, int, str, float, str]:
+    if item.is_commander:
+        return (0, 0, "", item.cmc, item.name.lower())
+    front_type = item.type_line.split("//", 1)[0].lower()
+    if item.is_basic_land or "land" in front_type:
+        return (9, 1 if item.is_basic_land else 0, "", item.cmc, item.name.lower())
+    cols = sorted(
+        {c for c in item.colors if c in _WUBRG_ORDER},
+        key=lambda c: _WUBRG_ORDER[c],
+    )
+    if len(cols) == 1:
+        return (1 + _WUBRG_ORDER[cols[0]], 0, cols[0], item.cmc, item.name.lower())
+    if len(cols) == 2:
+        return (6, 2, "".join(cols), item.cmc, item.name.lower())
+    if len(cols) >= 3:
+        return (7, len(cols), "".join(cols), item.cmc, item.name.lower())
+    return (8, 0, "", item.cmc, item.name.lower())
 
 
 class UIDeckEntry(BaseModel):
@@ -382,23 +407,18 @@ def build_dashboard_payload(
                         collector_number=c_obj.collector_number if c_obj else "",
                         cmc=c_obj.cmc if c_obj else 0.0,
                         type_line=c_obj.type_line if c_obj else "",
+                        colors=list(c_obj.colors) if c_obj else [],
+                        color_identity=list(c_obj.color_identity) if c_obj else [],
                         is_commander=dc.is_commander,
                         is_basic_land=dc.is_basic_land,
                         owned=is_owned,
                         price_usd=unit_price,
+                        note=dc.note,
                         image_url=scryfall_image_url(c_obj, c_obj.scryfall_id if c_obj else ""),
                     )
                 )
-            deck_cards.sort(
-                key=lambda x: (
-                    0
-                    if x.is_commander
-                    else (2 if ("land" in x.type_line.lower() or x.is_basic_land) else 1),
-                    0 if not x.owned else 1,
-                    x.cmc,
-                    x.name.lower(),
-                )
-            )
+
+            deck_cards.sort(key=_deck_card_color_sort_key)
             ui_deck.cards = deck_cards
 
         # Owned Commander-legal legends for the Build from Owned tab.

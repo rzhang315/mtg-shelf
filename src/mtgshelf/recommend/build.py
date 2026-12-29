@@ -36,6 +36,8 @@ class BuiltDeckSlot(BaseModel):
     role: str
     cmc: float = 0.0
     type_line: str = ""
+    colors: list[str] = Field(default_factory=list)
+    color_identity: list[str] = Field(default_factory=list)
     image_url: str = ""
 
 
@@ -76,9 +78,56 @@ def _is_valid_commander(card: CardPrinting) -> bool:
     return False
 
 
-def _rank_key(card: CardPrinting) -> tuple[int, float, str]:
+_PARASITIC_TRIBE_PHRASES: tuple[tuple[str, str], ...] = (
+    ("other giants you control", "giant"),
+    ("each dragon you control", "dragon"),
+    ("behold a dragon", "dragon"),
+    ("elementals you control", "elemental"),
+    ("non-elemental creatures", "elemental"),
+    ("behold a merfolk", "merfolk"),
+    ("merfolk you control", "merfolk"),
+    ("behold a kithkin", "kithkin"),
+    ("kithkin creatures you control", "kithkin"),
+    ("elf card in your graveyard", "elf"),
+    ("another elf you control", "elf"),
+    ("goblin you control", "goblin"),
+    ("goblins and/or orcs", "goblin"),
+)
+
+
+def _rank_key(
+    card: CardPrinting,
+    commander: CardPrinting | None = None,
+    cmd_identity: set[str] | None = None,
+) -> tuple[int, int, float, str]:
+    penalty = 0
+    txt = (card.oracle_text or "").lower()
+    cmd_txt = (commander.oracle_text or "").lower() if commander else ""
+    cmd_type = (commander.type_line or "").lower() if commander else ""
+
+    # Penalize off-color cost reducers (e.g. Nightscape Familiar in mono-B or W/B).
+    if cmd_identity is not None:
+        if "blue spells and red spells you cast cost" in txt and not (cmd_identity & {"U", "R"}):
+            penalty += 2
+
+    # Penalize narrow tribal payoffs unless the commander shares that tribe or references it.
+    for phrase, tribe in _PARASITIC_TRIBE_PHRASES:
+        if phrase in txt and tribe not in cmd_type and tribe not in cmd_txt:
+            penalty += 1
+            break
+
+    # Penalize narrow build-around cards that hurt or do nothing without commander support.
+    if "you lose the game" in txt and "end the turn" not in cmd_txt and "gain life" not in cmd_txt:
+        penalty += 2
+    if "constellation" in txt and "enchantment" not in cmd_txt and "aura" not in cmd_txt:
+        penalty += 1
+    if "with +1/+1 counters on them can't be blocked" in txt and "+1/+1 counter" not in cmd_txt:
+        penalty += 1
+    if "end the turn" in txt and "end step" not in cmd_txt and "unearth" not in cmd_txt:
+        penalty += 1
+
     rank = card.edhrec_rank if card.edhrec_rank is not None else 999_999
-    return (rank, card.cmc, card.name.lower())
+    return (penalty, rank, card.cmc, card.name.lower())
 
 
 def _slot_from_card(card: CardPrinting, *, role: str, quantity: int = 1) -> BuiltDeckSlot:
@@ -97,6 +146,8 @@ def _slot_from_card(card: CardPrinting, *, role: str, quantity: int = 1) -> Buil
         role=role,
         cmc=card.cmc,
         type_line=card.type_line,
+        colors=list(card.colors),
+        color_identity=list(card.color_identity),
         image_url=img,
     )
 
@@ -177,7 +228,7 @@ def build_commander_deck(
         else:
             legal_nonbasics.append(card)
 
-    legal_nonbasics.sort(key=_rank_key)
+    legal_nonbasics.sort(key=lambda c: _rank_key(c, commander, cmd_identity))
     tags_by_key = {
         (c.oracle_id or c.scryfall_id): role_resolver.tags_for_card(c) for c in legal_nonbasics
     }
