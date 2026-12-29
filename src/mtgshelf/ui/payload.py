@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime, timezone
+
+UTC = timezone.utc
 from pathlib import Path
 
 from pydantic import BaseModel, Field
@@ -112,6 +114,33 @@ class UIDeckEntry(BaseModel):
     missing_items: list[UIMissingCard] = Field(default_factory=list)
 
 
+class UICommanderOption(BaseModel):
+    name: str
+    color_identity: list[str] = Field(default_factory=list)
+    owned: bool = True
+    location: str = ""
+    edhrec_rank: int | None = None
+    price_usd: float | None = None
+    type_line: str = ""
+    image_url: str = ""
+
+
+class UIUpgradeSuggestion(BaseModel):
+    scryfall_id: str
+    name: str
+    set_code: str
+    collector_number: str
+    location: str = ""
+    color_identity: list[str] = Field(default_factory=list)
+    cmc: float = 0.0
+    type_line: str = ""
+    roles: list[str] = Field(default_factory=list)
+    unit_usd: float | None = None
+    edhrec_rank: int | None = None
+    image_url: str = ""
+    score: float = 0.0
+
+
 class DashboardPayload(BaseModel):
     generated_at: str
     data_dir: str
@@ -123,7 +152,9 @@ class DashboardPayload(BaseModel):
     collection: list[UICollectionItem] = Field(default_factory=list)
     decks: list[UIDeckEntry] = Field(default_factory=list)
     owned_commanders: list[str] = Field(default_factory=list)
+    commander_options: list[UICommanderOption] = Field(default_factory=list)
     prebuilt_decks: dict[str, BuiltCommanderDeck] = Field(default_factory=dict)
+    deck_upgrades: dict[str, list[UIUpgradeSuggestion]] = Field(default_factory=dict)
     exports: dict[str, str] = Field(default_factory=dict)
 
 
@@ -284,11 +315,90 @@ def build_dashboard_payload(
 
         # Owned Commander-legal legends for the Build from Owned tab.
         owned_unique = owned_unique_printings(rows, catalog)
+        loc_by_oracle: dict[str, str] = {}
+        for row in rows:
+            c = catalog.get_by_scryfall_id(row.scryfall_id)
+            if c is not None and row.location:
+                key = c.oracle_id or c.scryfall_id
+                loc_by_oracle.setdefault(key, row.location)
+
         commanders = [c for c in owned_unique.values() if _is_valid_commander(c)]
         commanders.sort(
             key=lambda c: (c.edhrec_rank if c.edhrec_rank is not None else 999_999, c.name.lower())
         )
         owned_commander_names = [c.name for c in commanders]
+        commander_options = [
+            UICommanderOption(
+                name=c.name,
+                color_identity=c.color_identity,
+                owned=True,
+                location=loc_by_oracle.get(c.oracle_id or c.scryfall_id, ""),
+                edhrec_rank=c.edhrec_rank,
+                price_usd=c.price_usd,
+                type_line=c.type_line,
+                image_url=scryfall_image_url(c, c.scryfall_id),
+            )
+            for c in commanders
+        ]
+
+        # Loose-card upgrade suggestions for owned / close decks.
+        core_roles = {"ramp", "draw", "removal", "wipe", "counterspell", "tutor", "protection", "card advantage"}
+        deck_by_id = {d.deck_id: d for d in decks}
+        loose_candidates: list[UICollectionItem] = []
+        seen_loose_oracle: set[str] = set()
+        for item in collection_items:
+            if not item.location.lower().startswith("loose"):
+                continue
+            if "basic land" in item.type_line.lower():
+                continue
+            key = item.oracle_id or item.name.lower()
+            if key in seen_loose_oracle:
+                continue
+            seen_loose_oracle.add(key)
+            loose_candidates.append(item)
+
+        deck_upgrades: dict[str, list[UIUpgradeSuggestion]] = {}
+        for ui_deck in ui_decks:
+            if ui_deck.missing_count > 0 and ui_deck.missing_after_swaps > 10:
+                continue
+            raw_deck = deck_by_id.get(ui_deck.deck_id)
+            if raw_deck is None:
+                continue
+            deck_ci = set(ui_deck.color_identity)
+            in_deck_names = {c.name.strip().lower() for c in raw_deck.all_cards()}
+            in_deck_oracles = {c.oracle_id for c in raw_deck.all_cards() if c.oracle_id}
+            scored: list[UIUpgradeSuggestion] = []
+            for item in loose_candidates:
+                if item.name.strip().lower() in in_deck_names:
+                    continue
+                if item.oracle_id and item.oracle_id in in_deck_oracles:
+                    continue
+                if not set(item.color_identity).issubset(deck_ci):
+                    continue
+                has_core = bool(set(item.roles) & core_roles)
+                price_pts = min(item.unit_usd or 0.0, 25.0) * 3.0
+                role_pts = 25.0 if has_core else 0.0
+                rank_pts = max(0.0, 40.0 - (item.edhrec_rank or 30_000) / 750.0)
+                score = round(price_pts + role_pts + rank_pts, 1)
+                scored.append(
+                    UIUpgradeSuggestion(
+                        scryfall_id=item.scryfall_id,
+                        name=item.name,
+                        set_code=item.set_code,
+                        collector_number=item.collector_number,
+                        location=item.location,
+                        color_identity=item.color_identity,
+                        cmc=item.cmc,
+                        type_line=item.type_line,
+                        roles=item.roles[:4],
+                        unit_usd=item.unit_usd,
+                        edhrec_rank=item.edhrec_rank,
+                        image_url=item.image_url,
+                        score=score,
+                    )
+                )
+            scored.sort(key=lambda u: (-u.score, -(u.unit_usd or 0.0), u.name.lower()))
+            deck_upgrades[ui_deck.deck_id] = scored[:25]
 
         prebuilt: dict[str, BuiltCommanderDeck] = {}
         for cmd_name in owned_commander_names[:prebuild_commanders]:
@@ -319,6 +429,8 @@ def build_dashboard_payload(
         collection=collection_items,
         decks=ui_decks,
         owned_commanders=owned_commander_names,
+        commander_options=commander_options,
         prebuilt_decks=prebuilt,
+        deck_upgrades=deck_upgrades,
         exports=exports,
     )

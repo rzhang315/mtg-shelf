@@ -42,6 +42,8 @@ class BuiltCommanderDeck(BaseModel):
     """Drafted Commander deck built strictly from owned cards."""
 
     commander: BuiltDeckSlot
+    commander_owned: bool = True
+    commander_price_usd: float | None = None
     color_identity: list[str] = Field(default_factory=list)
     cards: list[BuiltDeckSlot] = Field(default_factory=list)
     total_cards: int
@@ -99,6 +101,7 @@ def build_commander_deck(
     role_resolver: RoleResolver,
     *,
     config: RecommendConfig | None = None,
+    allow_unowned_commander: bool = False,
 ) -> BuiltCommanderDeck:
     """Draft a Commander-legal 100-card deck using strictly owned cards."""
     cfg = config or RecommendConfig()
@@ -115,10 +118,23 @@ def build_commander_deck(
 
     query_norm = normalize_card_name(commander_name)
     commander: CardPrinting | None = None
+    commander_owned = True
     for card in owned_by_oracle.values():
         if query_norm in (card.name_norm, card.front_name_norm):
             commander = card
             break
+
+    if commander is None and allow_unowned_commander:
+        candidates = [c for c in catalog.find_by_name(commander_name) if _is_valid_commander(c)]
+        if candidates:
+            candidates.sort(
+                key=lambda c: (
+                    0 if c.price_usd is not None else 1,
+                    c.price_usd if c.price_usd is not None else 999_999.0,
+                )
+            )
+            commander = candidates[0]
+            commander_owned = False
 
     if commander is None:
         raise ValueError(f"Commander '{commander_name}' was not found in your owned collection.")
@@ -127,6 +143,14 @@ def build_commander_deck(
             f"'{commander.name}' is not a legal Commander "
             f"(type='{commander.type_line}', legality='{commander.commander_legality}')."
         )
+
+    commander_price = (
+        catalog.cheapest_price_usd(commander.oracle_id)
+        if commander.oracle_id
+        else commander.price_usd
+    )
+    if commander_price is None:
+        commander_price = commander.price_usd
 
     cmd_key = commander.oracle_id or commander.scryfall_id
     cmd_identity = set(commander.color_identity)
@@ -162,6 +186,12 @@ def build_commander_deck(
         "theme": 0,
     }
     notes: list[str] = []
+    if not commander_owned:
+        price_str = f" (~${commander_price:.2f} cheapest)" if commander_price is not None else ""
+        notes.append(
+            f"Previewing unowned commander '{commander.name}'{price_str} — "
+            "all 99 cards below are strictly from your owned collection."
+        )
 
     def _pick_role(role_name: str, quota: int, *, allow_pure_land: bool = False) -> None:
         for card in legal_nonbasics:
@@ -256,6 +286,8 @@ def build_commander_deck(
 
     return BuiltCommanderDeck(
         commander=_slot_from_card(commander, role="commander"),
+        commander_owned=commander_owned,
+        commander_price_usd=commander_price,
         color_identity=commander.color_identity,
         cards=slots,
         total_cards=total_cards,

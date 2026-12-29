@@ -19,7 +19,8 @@ Rules for coding agents working in `rzhang315/mtg-shelf`:
 - `src/mtgshelf/io/`: `common.py`, `moxfield.py`, `manabox.py`, `archidekt.py`, `text.py` — CSV & Moxfield deck text import/export.
 - `src/mtgshelf/scan/`: `prompt.md`, `schema.py`, `gemini.py`, `resolve.py` — photo batch JSON, Gemini REST API, and strict Scryfall review/apply.
 - `src/mtgshelf/decks/`: `models.py`, `ingest.py`, `precons.py` — decklist ingestion and MTGJSON precon loader.
-- `src/mtgshelf/recommend/`: `missing.py`, `roles.py`, `substitute.py`, `build.py` — Oracle-ID gap analysis, Scryfall Oracle Tags + keyword fallback, legal owned swaps, and 100-card Commander builder.
+- `src/mtgshelf/recommend/`: `missing.py`, `roles.py`, `substitute.py`, `build.py` — Oracle-ID gap analysis, Scryfall Oracle Tags + keyword fallback, legal owned swaps, and 100-card Commander builder (supports `allow_unowned_commander=True` for UI previews).
+- `src/mtgshelf/ui/`: `payload.py`, `server.py`, `template.py`, `dashboard.html` — minimal 3-tab master-detail localhost UI (`Decks` → click row for Swaps/Upgrades, `Build` with owned + unowned Scryfall commander search, `Collection` with direct Scryfall links). Keep button count minimal and `src/` compatible with Apple's signed Python 3.9 (`timezone.utc`, `Optional[...]` in Typer signatures).
 - `src/mtgshelf/cli.py`: Typer entry point for `mtg`.
 
 ## Build Status (Steps 1–6 Complete)

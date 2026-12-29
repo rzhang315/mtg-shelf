@@ -94,6 +94,12 @@ def test_mtg_ui_localhost_server_endpoints(tmp_path: Path) -> None:
             )
             assert build_resp.status_code == 200
             assert build_resp.json()["total_cards"] == 100
+            assert build_resp.json()["commander_owned"] is True
+
+            cmd_resp = client.get(f"{base}/api/commanders", params={"q": "veyran"})
+            assert cmd_resp.status_code == 200
+            cmd_results = cmd_resp.json()["results"]
+            assert any(c["name"] == "Veyran of the Vault" and c["owned"] is True for c in cmd_results)
 
             exp_resp = client.get(f"{base}/api/export", params={"to": "moxfield"})
             assert exp_resp.status_code == 200

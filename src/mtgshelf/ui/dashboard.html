@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>mtg-shelf — Local Collection &amp; Commander Studio</title>
+<title>mtg-shelf</title>
 <style>
   :root {
     --bg: #0f1117;
@@ -16,80 +16,68 @@
     --accent-soft: rgba(108, 140, 255, 0.14);
     --green: #3ddc97;
     --amber: #f6bd60;
-    --red: #f26d6d;
-    --radius: 12px;
+    --radius: 10px;
   }
   @media (prefers-color-scheme: light) {
     :root {
-      --bg: #f5f7fb;
+      --bg: #f6f8fb;
       --surface: #ffffff;
       --surface-2: #eef2f9;
-      --border: #d9e0ee;
+      --border: #dde3ef;
       --text: #161b26;
       --muted: #5a657d;
       --accent: #3b5bdb;
       --accent-soft: rgba(59, 91, 219, 0.10);
       --green: #0f9d58;
       --amber: #b86e00;
-      --red: #c92a2a;
     }
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
+    margin: 0; background: var(--bg); color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    font-size: 14px;
-    line-height: 1.45;
+    font-size: 14px; line-height: 1.45;
   }
-  .wrap { max-width: 1280px; margin: 0 auto; padding: 20px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 18px 20px 36px; }
   header {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
+    gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
   }
-  .brand { display: flex; align-items: center; gap: 10px; }
-  .brand h1 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
-  .badge {
-    display: inline-block; padding: 2px 8px; border-radius: 999px;
-    font-size: 12px; font-weight: 600; background: var(--accent-soft); color: var(--accent);
-  }
-  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-  button, select, input {
+  .brand { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; }
+  .brand h1 { margin: 0; font-size: 19px; letter-spacing: -0.02em; }
+  .stats-line { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .stats-line strong { color: var(--text); font-weight: 600; }
+  select, input, button {
     font: inherit; color: var(--text); background: var(--surface);
-    border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px;
+    border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px;
   }
   button { cursor: pointer; font-weight: 600; }
-  button:hover { border-color: var(--accent); }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .kpis {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 12px; margin: 18px 0;
-  }
-  .kpi {
-    background: var(--surface); border: 1px solid var(--border);
-    border-radius: var(--radius); padding: 14px 16px;
-  }
-  .kpi .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
-  .kpi .val { font-size: 24px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  button:hover, select:hover { border-color: var(--accent); }
   .tabs {
-    display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px;
-    border-bottom: 1px solid var(--border); margin-bottom: 16px;
+    display: flex; gap: 4px; margin: 14px 0 18px; border-bottom: 1px solid var(--border);
   }
   .tab {
-    background: transparent; border: 1px solid transparent; color: var(--muted);
-    padding: 8px 14px; border-radius: 8px; white-space: nowrap;
+    background: transparent; border: none; border-bottom: 2px solid transparent;
+    border-radius: 0; color: var(--muted); padding: 8px 14px; font-weight: 600;
   }
-  .tab.active {
-    background: var(--accent-soft); color: var(--accent); border-color: var(--accent);
-  }
+  .tab:hover { color: var(--text); border-color: transparent; }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
   .panel { display: none; }
   .panel.active { display: block; }
+  .section-title {
+    margin: 20px 0 10px; font-size: 12px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted);
+  }
+  .section-title:first-child { margin-top: 0; }
   .toolbar {
-    display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
-    margin-bottom: 14px;
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px;
   }
   .toolbar input[type="search"] { flex: 1 1 220px; min-width: 180px; }
+  .check-label {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 13px;
+    color: var(--muted); cursor: pointer; user-select: none; padding: 4px 6px;
+  }
+  .check-label input { width: auto; padding: 0; margin: 0; }
   table {
     width: 100%; border-collapse: collapse; background: var(--surface);
     border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
@@ -98,27 +86,34 @@
     text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border);
     vertical-align: middle;
   }
-  th { font-size: 12px; text-transform: uppercase; color: var(--muted); background: var(--surface-2); }
-  tr:hover td { background: var(--surface-2); }
+  tr:last-child td { border-bottom: none; }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: var(--surface-2); }
+  tr.clickable { cursor: pointer; }
+  tr.clickable:hover td { background: var(--surface-2); }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
-  .card-grid {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
-    gap: 14px;
+  a.card-link { color: inherit; text-decoration: none; }
+  a.card-link:hover { color: var(--accent); text-decoration: underline; }
+  .back-link {
+    display: inline-flex; align-items: center; gap: 4px; color: var(--accent);
+    font-weight: 600; cursor: pointer; background: none; border: none; padding: 0;
+    margin-bottom: 12px;
   }
-  .card-tile {
-    background: var(--surface); border: 1px solid var(--border);
-    border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column;
+  .back-link:hover { text-decoration: underline; }
+  .detail-head {
+    display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+    gap: 10px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
   }
-  .card-tile img {
-    width: 100%; aspect-ratio: 488 / 680; object-fit: cover; background: var(--surface-2);
-    display: block;
+  .detail-head h2 { margin: 0; font-size: 18px; display: inline-flex; align-items: center; gap: 8px; }
+  .subtabs { display: inline-flex; gap: 12px; font-size: 13px; }
+  .subtab {
+    background: none; border: none; padding: 2px 0; color: var(--muted);
+    border-bottom: 2px solid transparent; border-radius: 0; font-weight: 600;
   }
-  .card-tile .meta { padding: 10px; font-size: 12px; }
-  .card-tile .name { font-weight: 700; font-size: 13px; margin-bottom: 4px; }
+  .subtab.active { color: var(--accent); border-bottom-color: var(--accent); }
   .pip {
     display: inline-flex; align-items: center; justify-content: center;
-    width: 20px; height: 20px; border-radius: 50%; font-size: 11px; font-weight: 700;
-    margin-right: 3px; border: 1px solid rgba(0,0,0,0.2);
+    width: 19px; height: 19px; border-radius: 50%; font-size: 10px; font-weight: 700;
+    margin-right: 2px; border: 1px solid rgba(0,0,0,0.2);
   }
   .pip-W { background: #f8f3dc; color: #3a3220; }
   .pip-U { background: #b3daf7; color: #0e3a5c; }
@@ -127,54 +122,62 @@
   .pip-G { background: #b4e2bd; color: #12401f; }
   .pip-C { background: #d5dae2; color: #2b313c; }
   .pill {
-    display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px;
+    display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px;
     background: var(--surface-2); border: 1px solid var(--border); margin: 2px 3px 2px 0;
   }
-  .pill.foil { border-color: var(--amber); color: var(--amber); }
   .pill.good { border-color: var(--green); color: var(--green); }
+  .pill.amber { border-color: var(--amber); color: var(--amber); }
+  .card-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px;
+  }
+  .card-tile {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column;
+  }
+  .card-tile img {
+    width: 100%; aspect-ratio: 488 / 680; object-fit: cover; background: var(--surface-2); display: block;
+  }
+  .card-tile .meta { padding: 9px 10px; font-size: 12px; }
+  .card-tile .name { font-weight: 700; font-size: 13px; margin-bottom: 3px; }
   .gap-card {
     background: var(--surface); border: 1px solid var(--border);
-    border-radius: var(--radius); padding: 14px; margin-bottom: 12px;
-    display: grid; grid-template-columns: 240px 1fr; gap: 16px;
+    border-radius: var(--radius); padding: 12px; margin-bottom: 10px;
+    display: grid; grid-template-columns: 230px 1fr; gap: 14px;
   }
-  @media (max-width: 760px) { .gap-card { grid-template-columns: 1fr; } }
-  .gap-missing { display: flex; gap: 12px; align-items: flex-start; }
+  @media (max-width: 740px) { .gap-card { grid-template-columns: 1fr; } }
+  .gap-missing { display: flex; gap: 10px; align-items: flex-start; }
   .thumb {
-    width: 74px; aspect-ratio: 488 / 680; object-fit: cover; border-radius: 6px;
+    width: 64px; aspect-ratio: 488 / 680; object-fit: cover; border-radius: 6px;
     background: var(--surface-2); flex-shrink: 0;
   }
-  .swaps-grid {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-    gap: 10px;
-  }
+  .swaps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
   .swap-box {
     background: var(--surface-2); border: 1px solid var(--border);
-    border-radius: 10px; padding: 10px; display: flex; gap: 10px; align-items: flex-start;
+    border-radius: 8px; padding: 8px; display: flex; gap: 8px; align-items: flex-start;
   }
-  .score-bar {
-    height: 6px; background: var(--border); border-radius: 999px; overflow: hidden; margin: 5px 0;
-  }
+  .score-bar { height: 5px; background: var(--border); border-radius: 999px; overflow: hidden; margin: 4px 0; }
   .score-fill { height: 100%; background: var(--green); }
-  .bar-track {
-    width: 110px; height: 8px; background: var(--border); border-radius: 999px;
-    overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px;
+  .cmd-results {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 8px; margin-bottom: 12px;
   }
-  .bar-fill { height: 100%; background: var(--accent); }
-  .quotas {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 10px; margin-bottom: 14px;
+  .cmd-result {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px; display: flex; gap: 10px; align-items: center; cursor: pointer;
   }
-  .quota-box {
-    background: var(--surface); border: 1px solid var(--border);
-    border-radius: 10px; padding: 10px 12px;
+  .cmd-result:hover { border-color: var(--accent); background: var(--surface-2); }
+  .quota-line {
+    display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 12px;
+    padding: 10px 12px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); font-size: 13px; color: var(--muted);
   }
+  .quota-line strong { color: var(--text); }
   .empty {
     background: var(--surface); border: 1px dashed var(--border);
-    border-radius: var(--radius); padding: 28px; text-align: center; color: var(--muted);
+    border-radius: var(--radius); padding: 24px; text-align: center; color: var(--muted);
   }
-  .clickable { cursor: pointer; }
   footer {
-    margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--border);
+    margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--border);
     color: var(--muted); font-size: 12px;
   }
 </style>
@@ -184,86 +187,80 @@
   <header>
     <div class="brand">
       <h1>mtg-shelf</h1>
-      <span class="badge" id="mode-badge">Local Studio</span>
+      <span class="stats-line" id="stats-line"></span>
     </div>
-    <div class="actions">
-      <button onclick="downloadExport('moxfield')">Export Moxfield CSV</button>
-      <button onclick="downloadExport('manabox')">Export ManaBox CSV</button>
-      <button onclick="copyExportText()">Copy Moxfield Text</button>
-      <button class="primary" id="refresh-btn" style="display:none" onclick="reloadLiveData()">Refresh</button>
-    </div>
+    <select id="export-menu" aria-label="Export collection" onchange="handleExport(this)">
+      <option value="">Export ▾</option>
+      <option value="moxfield">Moxfield CSV</option>
+      <option value="manabox">ManaBox CSV</option>
+      <option value="text">Copy Moxfield Text</option>
+    </select>
   </header>
 
-  <section class="kpis" id="kpis"></section>
-
   <nav class="tabs" role="tablist">
-    <button class="tab active" data-tab="collection" onclick="switchTab('collection')">My Collection</button>
-    <button class="tab" data-tab="rank" onclick="switchTab('rank')">Deck Recommendations</button>
-    <button class="tab" data-tab="gaps" onclick="switchTab('gaps')">Missing &amp; Owned Swaps</button>
-    <button class="tab" data-tab="build" onclick="switchTab('build')">Build From Owned</button>
+    <button class="tab active" data-tab="decks" onclick="switchTab('decks')">Decks</button>
+    <button class="tab" data-tab="build" onclick="switchTab('build')">Build</button>
+    <button class="tab" data-tab="collection" onclick="switchTab('collection')">Collection</button>
   </nav>
 
-  <section id="panel-collection" class="panel active">
-    <div class="toolbar">
-      <input id="col-search" type="search" placeholder="Search card name, type, set, or role..." oninput="renderCollection()" />
-      <select id="col-color" onchange="renderCollection()">
-        <option value="">All Colors</option>
-        <option value="W">White (W)</option>
-        <option value="U">Blue (U)</option>
-        <option value="B">Black (B)</option>
-        <option value="R">Red (R)</option>
-        <option value="G">Green (G)</option>
-        <option value="C">Colorless (C)</option>
-      </select>
-      <select id="col-role" onchange="renderCollection()">
-        <option value="">All Roles</option>
-        <option value="ramp">Ramp</option>
-        <option value="draw">Draw</option>
-        <option value="removal">Removal</option>
-        <option value="wipe">Board Wipe</option>
-        <option value="counterspell">Counterspell</option>
-        <option value="land">Land</option>
-      </select>
-      <select id="col-location" onchange="renderCollection()">
-        <option value="">All Locations</option>
-      </select>
-      <button id="view-toggle" onclick="toggleCollectionView()">Card Art Grid</button>
+  <section id="panel-decks" class="panel active">
+    <div id="decks-list-view">
+      <div id="owned-decks-wrap"></div>
+      <div class="section-title">Precons to Build Next</div>
+      <div class="toolbar">
+        <input id="deck-search" type="search" placeholder="Filter precons by name or commander..." oninput="renderDecks()" />
+        <select id="deck-sort" onchange="renderDecks()">
+          <option value="after_swaps" selected>Fewest Gaps After Swaps</option>
+          <option value="missing">Fewest Missing (Raw)</option>
+          <option value="cost">Cheapest Missing $</option>
+        </select>
+      </div>
+      <div id="precon-decks-wrap"></div>
     </div>
-    <div id="collection-body"></div>
-  </section>
 
-  <section id="panel-rank" class="panel">
-    <div class="toolbar">
-      <input id="deck-search" type="search" placeholder="Filter precons &amp; saved decks by name or commander..." oninput="renderDeckRank()" />
-      <select id="deck-sort" onchange="renderDeckRank()">
-        <option value="missing">Sort: Fewest Missing</option>
-        <option value="after_swaps">Sort: Fewest Missing After Swaps</option>
-        <option value="cost">Sort: Cheapest Missing $</option>
-      </select>
+    <div id="deck-detail-view" style="display:none">
+      <button class="back-link" onclick="closeDeckDetail()">← All Decks</button>
+      <div id="deck-detail-head" class="detail-head"></div>
+      <div id="deck-detail-controls" class="toolbar"></div>
+      <div id="deck-detail-body"></div>
     </div>
-    <div id="rank-body"></div>
-  </section>
-
-  <section id="panel-gaps" class="panel">
-    <div class="toolbar">
-      <select id="gaps-deck-select" onchange="renderGaps()"></select>
-      <span id="gaps-summary" style="color:var(--muted)"></span>
-    </div>
-    <div id="gaps-body"></div>
   </section>
 
   <section id="panel-build" class="panel">
     <div class="toolbar">
       <select id="build-cmd-select" onchange="renderBuild()"></select>
-      <button onclick="copyBuiltDeck()">Copy 100-Card List for Moxfield</button>
+      <input id="cmd-any-search" type="search" placeholder="Or search any Scryfall commander (e.g. Queen Marchesa)..." oninput="debouncedCommanderSearch()" />
+      <button onclick="copyBuiltDeck()">Copy List</button>
     </div>
+    <div id="cmd-search-results"></div>
     <div id="build-body"></div>
   </section>
 
+  <section id="panel-collection" class="panel">
+    <div class="toolbar">
+      <input id="col-search" type="search" placeholder="Search name, type, set, or role..." oninput="renderCollection()" />
+      <select id="col-color" onchange="renderCollection()">
+        <option value="">All Colors</option>
+        <option value="W">W</option><option value="U">U</option>
+        <option value="B">B</option><option value="R">R</option>
+        <option value="G">G</option><option value="C">C</option>
+      </select>
+      <select id="col-location" onchange="renderCollection()">
+        <option value="">All Locations</option>
+      </select>
+      <select id="col-role" onchange="renderCollection()">
+        <option value="">All Roles</option>
+        <option value="ramp">Ramp</option><option value="draw">Draw</option>
+        <option value="removal">Removal</option><option value="wipe">Wipe</option>
+        <option value="counterspell">Counter</option><option value="land">Land</option>
+      </select>
+      <button id="view-toggle" onclick="toggleCollectionView()">Art Grid</button>
+    </div>
+    <div id="collection-body"></div>
+  </section>
+
   <footer>
-    Card data &amp; art powered by Scryfall; precons by MTGJSON.
-    mtg-shelf is unofficial Fan Content permitted under the Wizards of the Coast Fan Content Policy.
-    &copy;Wizards of the Coast LLC.
+    Click any card name or image to open on Scryfall. Powered by Scryfall &amp; MTGJSON.
   </footer>
 </div>
 
@@ -273,51 +270,42 @@ const IS_LIVE_SERVER = __IS_LIVE_SERVER__;
 let STATE = EMBEDDED_DATA;
 let COLLECTION_VIEW = "table";
 let SELECTED_DECK_ID = "";
+let DETAIL_SUBTAB = "swaps";
+let UNSWAPPED_ONLY = false;
 let ACTIVE_BUILD = null;
+let CMD_SEARCH_TIMER = null;
 
-function esc(str) {
-  return String(str ?? "").replace(/[&<>"']/g, s => ({
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  }[s]));
+  }[c]));
 }
-
-function fmtUsd(v) {
-  return v == null ? "-" : "$" + Number(v).toFixed(2);
-}
-
+function fmtUsd(v) { return v == null ? "-" : "$" + Number(v).toFixed(2); }
 function renderPips(colors) {
   const list = colors && colors.length ? colors : ["C"];
   return list.map(c => `<span class="pip pip-${esc(c)}">${esc(c)}</span>`).join("");
 }
+function scryfallUrl(name, setCode, num) {
+  if (setCode && num) {
+    return `https://scryfall.com/card/${encodeURIComponent(String(setCode).toLowerCase())}/${encodeURIComponent(String(num))}`;
+  }
+  return `https://scryfall.com/search?q=${encodeURIComponent('!"' + String(name || "") + '"')}`;
+}
+function cardLink(name, setCode, num) {
+  return `<a class="card-link" href="${esc(scryfallUrl(name, setCode, num))}" target="_blank" rel="noopener noreferrer">${esc(name)}</a>`;
+}
 
 function switchTab(name) {
-  document.querySelectorAll(".tab").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.tab === name);
-  });
-  document.querySelectorAll(".panel").forEach(p => {
-    p.classList.toggle("active", p.id === "panel-" + name);
-  });
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + name));
+  if (name === "decks") closeDeckDetail();
 }
 
-function toggleCollectionView() {
-  COLLECTION_VIEW = COLLECTION_VIEW === "table" ? "grid" : "table";
-  document.getElementById("view-toggle").textContent =
-    COLLECTION_VIEW === "table" ? "Card Art Grid" : "Table View";
-  renderCollection();
-}
-
-function renderKpis() {
+function renderHeaderStats() {
   const d = STATE;
-  const bestDeck = d.decks && d.decks.length ? d.decks[0] : null;
-  document.getElementById("kpis").innerHTML = `
-    <div class="kpi"><div class="label">Total Cards</div><div class="val">${d.total_cards}</div></div>
-    <div class="kpi"><div class="label">Unique Printings</div><div class="val">${d.unique_rows}</div></div>
-    <div class="kpi"><div class="label">Est. Value</div><div class="val">${fmtUsd(d.estimated_value_usd)}</div></div>
-    <div class="kpi"><div class="label">Ranked Decks</div><div class="val">${d.deck_count}</div></div>
-    <div class="kpi"><div class="label">Closest Deck</div><div class="val" style="font-size:15px">${
-      bestDeck ? esc(bestDeck.deck_name) + " (" + bestDeck.missing_after_swaps + " after swaps)" : "None yet"
-    }</div></div>
-  `;
+  const cmdCount = (d.owned_commanders || []).length;
+  document.getElementById("stats-line").innerHTML =
+    `<strong>${d.total_cards}</strong> cards · <strong>${d.unique_rows}</strong> unique · <strong>${fmtUsd(d.estimated_value_usd)}</strong> · <strong>${cmdCount}</strong> commanders`;
 }
 
 function populateSelectors() {
@@ -327,21 +315,324 @@ function populateSelectors() {
     (STATE.locations || []).map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join("");
   locSel.value = prevLoc;
 
-  const deckSel = document.getElementById("gaps-deck-select");
-  deckSel.innerHTML = (STATE.decks || []).map(d =>
-    `<option value="${esc(d.deck_id)}">${esc(d.deck_name)} (${d.missing_count} missing / ${d.missing_after_swaps} after swaps)</option>`
-  ).join("");
-  if (SELECTED_DECK_ID && STATE.decks.some(d => d.deck_id === SELECTED_DECK_ID)) {
-    deckSel.value = SELECTED_DECK_ID;
-  } else if (STATE.decks.length) {
-    SELECTED_DECK_ID = STATE.decks[0].deck_id;
-    deckSel.value = SELECTED_DECK_ID;
+  const cmdSel = document.getElementById("build-cmd-select");
+  const prevCmd = cmdSel.value;
+  const opts = (STATE.commander_options && STATE.commander_options.length)
+    ? STATE.commander_options
+    : (STATE.owned_commanders || []).map(name => ({ name, color_identity: [], location: "" }));
+  cmdSel.innerHTML = opts.map(c => {
+    const ci = c.color_identity && c.color_identity.length ? c.color_identity.join("") : "C";
+    return `<option value="${esc(c.name)}">[${esc(ci)}] ${esc(c.name)}</option>`;
+  }).join("");
+  if (prevCmd && opts.some(c => c.name === prevCmd)) cmdSel.value = prevCmd;
+}
+
+function dedupDecks(decks) {
+  const seen = new Set();
+  return decks.filter(d => {
+    const base = d.deck_name.replace(" Collector's Edition", "").trim().toLowerCase();
+    if (d.deck_name.includes("Collector's Edition") && seen.has(base)) return false;
+    seen.add(base);
+    return true;
+  });
+}
+
+function renderDecks() {
+  const all = dedupDecks(STATE.decks || []);
+  const owned = all.filter(d => d.missing_count === 0);
+  const q = document.getElementById("deck-search").value.trim().toLowerCase();
+  const sortMode = document.getElementById("deck-sort").value;
+
+  const ownedWrap = document.getElementById("owned-decks-wrap");
+  if (owned.length) {
+    const upgMap = STATE.deck_upgrades || {};
+    ownedWrap.innerHTML = `
+      <div class="section-title">My Decks (${owned.length})</div>
+      <table>
+        <thead><tr><th>Deck</th><th>Colors</th><th class="num">Cards</th><th class="num">Loose Upgrades</th></tr></thead>
+        <tbody>
+          ${owned.map(d => `
+            <tr class="clickable" onclick="openDeckDetail('${esc(d.deck_id)}')">
+              <td><strong>${esc(d.deck_name)}</strong> <span style="color:var(--muted);font-size:12px">· ${esc((d.commanders || []).join(" / "))}</span></td>
+              <td>${renderPips(d.color_identity)}</td>
+              <td class="num"><span class="pill good">100% Owned</span></td>
+              <td class="num">${(upgMap[d.deck_id] || []).length}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    `;
+  } else {
+    ownedWrap.innerHTML = "";
   }
 
-  const cmdSel = document.getElementById("build-cmd-select");
-  cmdSel.innerHTML = (STATE.owned_commanders || []).map(c =>
-    `<option value="${esc(c)}">${esc(c)}</option>`
-  ).join("");
+  let precons = all.filter(d => d.missing_count > 0);
+  if (q) {
+    precons = precons.filter(d =>
+      [d.deck_name, d.deck_id, ...(d.commanders || [])].join(" ").toLowerCase().includes(q)
+    );
+  }
+  if (sortMode === "cost") {
+    precons.sort((a, b) => a.missing_cost_usd - b.missing_cost_usd || a.missing_after_swaps - b.missing_after_swaps);
+  } else if (sortMode === "missing") {
+    precons.sort((a, b) => a.missing_count - b.missing_count || a.missing_after_swaps - b.missing_after_swaps);
+  } else {
+    precons.sort((a, b) => a.missing_after_swaps - b.missing_after_swaps || a.missing_count - b.missing_count || a.missing_cost_usd - b.missing_cost_usd);
+  }
+
+  const wrap = document.getElementById("precon-decks-wrap");
+  if (!precons.length) {
+    wrap.innerHTML = '<div class="empty">No matching precons.</div>';
+    return;
+  }
+  wrap.innerHTML = `
+    <table>
+      <thead><tr>
+        <th>Deck</th><th>Colors</th><th class="num">Owned</th>
+        <th class="num">Gaps After Swaps</th><th class="num">Full Missing $</th>
+      </tr></thead>
+      <tbody>
+        ${precons.map(d => {
+          const pct = d.total_nonbasic_cards ? Math.round((d.owned_count / d.total_nonbasic_cards) * 100) : 0;
+          return `
+            <tr class="clickable" onclick="openDeckDetail('${esc(d.deck_id)}')">
+              <td><strong>${esc(d.deck_name)}</strong> <span style="color:var(--muted);font-size:12px">· ${esc((d.commanders || []).join(" / "))}</span></td>
+              <td>${renderPips(d.color_identity)}</td>
+              <td class="num">${d.owned_count}/${d.total_nonbasic_cards} (${pct}%)</td>
+              <td class="num"><span class="pill good">${d.missing_after_swaps}</span></td>
+              <td class="num">${fmtUsd(d.missing_cost_usd)}</td>
+            </tr>
+          `;
+        }).join("")}
+      </tbody>
+    </table>
+  `;
+}
+
+function openDeckDetail(deckId) {
+  SELECTED_DECK_ID = deckId;
+  const deck = (STATE.decks || []).find(d => d.deck_id === deckId);
+  if (!deck) return;
+  DETAIL_SUBTAB = deck.missing_count === 0 ? "upgrades" : "swaps";
+  UNSWAPPED_ONLY = false;
+  document.getElementById("decks-list-view").style.display = "none";
+  document.getElementById("deck-detail-view").style.display = "block";
+  renderDeckDetail();
+}
+
+function closeDeckDetail() {
+  document.getElementById("deck-detail-view").style.display = "none";
+  document.getElementById("decks-list-view").style.display = "block";
+}
+
+function setDetailSubtab(name) {
+  DETAIL_SUBTAB = name;
+  renderDeckDetail();
+}
+
+function renderDeckDetail() {
+  const deck = (STATE.decks || []).find(d => d.deck_id === SELECTED_DECK_ID);
+  if (!deck) return;
+  const upgrades = (STATE.deck_upgrades || {})[deck.deck_id] || [];
+  const hasSwaps = deck.missing_count > 0;
+  const hasUpgrades = upgrades.length > 0;
+
+  document.getElementById("deck-detail-head").innerHTML = `
+    <div>
+      <h2>${renderPips(deck.color_identity)} ${esc(deck.deck_name)}</h2>
+      <div style="color:var(--muted);font-size:13px;margin-top:3px">
+        ${esc((deck.commanders || []).join(" / "))} · Owned <strong>${deck.owned_count}/${deck.total_nonbasic_cards}</strong>${
+          hasSwaps ? ` · After swaps: <strong>${deck.missing_after_swaps}</strong> gaps · Full missing: ${fmtUsd(deck.missing_cost_usd)}` : " · Complete"
+        }
+      </div>
+    </div>
+    ${hasSwaps && hasUpgrades ? `
+      <div class="subtabs">
+        <button class="subtab ${DETAIL_SUBTAB === 'swaps' ? 'active' : ''}" onclick="setDetailSubtab('swaps')">Missing &amp; Swaps (${deck.missing_count})</button>
+        <button class="subtab ${DETAIL_SUBTAB === 'upgrades' ? 'active' : ''}" onclick="setDetailSubtab('upgrades')">Loose Upgrades (${upgrades.length})</button>
+      </div>
+    ` : ""}
+  `;
+
+  const ctrl = document.getElementById("deck-detail-controls");
+  const body = document.getElementById("deck-detail-body");
+
+  if (DETAIL_SUBTAB === "upgrades") {
+    ctrl.innerHTML = `<span style="color:var(--muted);font-size:13px">Top loose-pile cards legal in ${esc(deck.deck_name)} that aren't in the list yet:</span>`;
+    if (!upgrades.length) {
+      body.innerHTML = '<div class="empty">No loose upgrades found for this deck.</div>';
+      return;
+    }
+    body.innerHTML = '<div class="card-grid">' + upgrades.map(c => `
+      <div class="card-tile">
+        <a href="${esc(scryfallUrl(c.name, c.set_code, c.collector_number))}" target="_blank" rel="noopener noreferrer">
+          <img loading="lazy" src="${esc(c.image_url)}" alt="${esc(c.name)}" />
+        </a>
+        <div class="meta">
+          <div class="name">${cardLink(c.name, c.set_code, c.collector_number)}</div>
+          <div>${renderPips(c.color_identity)} <span class="pill good">${esc(c.location)}</span></div>
+          <div style="margin-top:4px;color:var(--muted)">MV ${c.cmc} · <strong>${fmtUsd(c.unit_usd)}</strong></div>
+        </div>
+      </div>
+    `).join("") + '</div>';
+    return;
+  }
+
+  ctrl.innerHTML = `
+    <label class="check-label">
+      <input type="checkbox" ${UNSWAPPED_ONLY ? "checked" : ""} onchange="UNSWAPPED_ONLY=this.checked; renderDeckDetail()" />
+      Unswapped gaps only (${deck.missing_after_swaps})
+    </label>
+  `;
+  const isUnswapped = item => item.is_commander || !(item.swaps && item.swaps.length);
+  let items = [...(deck.missing_items || [])].sort((a, b) => {
+    const ua = isUnswapped(a) ? 0 : 1, ub = isUnswapped(b) ? 0 : 1;
+    if (ua !== ub) return ua - ub;
+    if (a.is_commander !== b.is_commander) return a.is_commander ? -1 : 1;
+    return (b.cheapest_usd || 0) - (a.cheapest_usd || 0);
+  });
+  if (UNSWAPPED_ONLY) items = items.filter(isUnswapped);
+
+  if (!items.length) {
+    body.innerHTML = '<div class="empty">No unswapped gaps left.</div>';
+    return;
+  }
+  const tip = "50% Scryfall tag overlap + 20% MV + 20% card type + 10% EDHREC rank";
+  body.innerHTML = items.map(item => `
+    <div class="gap-card">
+      <div class="gap-missing">
+        <a href="${esc(scryfallUrl(item.name))}" target="_blank" rel="noopener noreferrer">
+          <img class="thumb" loading="lazy" src="${esc(item.image_url)}" alt="${esc(item.name)}" />
+        </a>
+        <div>
+          <div style="font-weight:700">${cardLink(item.name)}</div>
+          <div style="color:var(--muted);font-size:12px;margin:2px 0">${fmtUsd(item.cheapest_usd)}${item.is_commander ? " · Commander" : ""}</div>
+          <div>${(item.roles || []).slice(0, 3).map(r => `<span class="pill">${esc(r)}</span>`).join(" ")}</div>
+        </div>
+      </div>
+      <div>
+        ${item.is_commander
+          ? '<div style="color:var(--amber);font-weight:600">Commander slot — buy single or swap commander manually.</div>'
+          : (item.swaps && item.swaps.length
+            ? '<div class="swaps-grid">' + item.swaps.map(sw => {
+                const pct = Math.round(sw.score * 100);
+                return `
+                  <div class="swap-box">
+                    <a href="${esc(scryfallUrl(sw.name, sw.set_code, sw.collector_number))}" target="_blank" rel="noopener noreferrer">
+                      <img class="thumb" style="width:48px" loading="lazy" src="${esc(sw.image_url)}" alt="${esc(sw.name)}" />
+                    </a>
+                    <div style="min-width:0;flex:1">
+                      <div style="font-weight:700;font-size:13px">${cardLink(sw.name, sw.set_code, sw.collector_number)}</div>
+                      <div style="font-size:11px;color:var(--muted)">MV ${sw.cmc} · ${esc(sw.type_line)}</div>
+                      <div class="score-bar" title="${tip}"><div class="score-fill" style="width:${pct}%"></div></div>
+                      <div style="font-size:11px" title="${tip}"><strong>${pct}%</strong> ${sw.shared_tags.slice(0, 2).map(t => `<span class="pill">${esc(t)}</span>`).join(" ")}</div>
+                    </div>
+                  </div>
+                `;
+              }).join("") + '</div>'
+            : '<div style="color:var(--muted)">No owned replacement found in color identity.</div>'
+          )
+        }
+      </div>
+    </div>
+  `).join("");
+}
+
+function debouncedCommanderSearch() {
+  if (CMD_SEARCH_TIMER) clearTimeout(CMD_SEARCH_TIMER);
+  CMD_SEARCH_TIMER = setTimeout(runCommanderSearch, 200);
+}
+
+async function runCommanderSearch() {
+  const q = document.getElementById("cmd-any-search").value.trim();
+  const box = document.getElementById("cmd-search-results");
+  if (!q || q.length < 2 || !IS_LIVE_SERVER) { box.innerHTML = ""; return; }
+  const resp = await fetch("/api/commanders?q=" + encodeURIComponent(q) + "&limit=9");
+  if (!resp.ok) { box.innerHTML = ""; return; }
+  const results = (await resp.json()).results || [];
+  if (!results.length) { box.innerHTML = '<div class="empty" style="margin-bottom:10px">No legends matched.</div>'; return; }
+  box.innerHTML = '<div class="cmd-results">' + results.map(c => `
+    <div class="cmd-result" onclick="selectAnyCommander('${esc(c.name).replace(/'/g, "\\'")}')">
+      <img class="thumb" style="width:42px" loading="lazy" src="${esc(c.image_url)}" alt="${esc(c.name)}" />
+      <div style="min-width:0;flex:1">
+        <div style="font-weight:700;font-size:13px">${esc(c.name)}</div>
+        <div>${renderPips(c.color_identity)} ${c.owned ? '<span class="pill good">Owned</span>' : `<span class="pill amber">${fmtUsd(c.price_usd)}</span>`}</div>
+      </div>
+    </div>
+  `).join("") + '</div>';
+}
+
+async function selectAnyCommander(name) {
+  document.getElementById("cmd-search-results").innerHTML = "";
+  const sel = document.getElementById("build-cmd-select");
+  if ([...sel.options].some(o => o.value === name)) sel.value = name;
+  await renderBuild(name, true);
+}
+
+async function renderBuild(overrideName, allowUnowned) {
+  const cmdName = overrideName || document.getElementById("build-cmd-select").value;
+  const target = document.getElementById("build-body");
+  if (!cmdName) { target.innerHTML = '<div class="empty">No owned commanders found.</div>'; return; }
+
+  let built = (STATE.prebuilt_decks || {})[cmdName];
+  if (!built && IS_LIVE_SERVER) {
+    target.innerHTML = '<div class="empty">Drafting 100-card deck...</div>';
+    const resp = await fetch("/api/build?commander=" + encodeURIComponent(cmdName) + (allowUnowned ? "&allow_unowned=1" : ""));
+    if (resp.ok) { built = await resp.json(); STATE.prebuilt_decks[cmdName] = built; }
+  }
+  ACTIVE_BUILD = built;
+  if (!built) { target.innerHTML = '<div class="empty">Run <code>mtg ui</code> to draft on demand.</div>'; return; }
+
+  const rc = built.role_counts || {};
+  const q = built.quotas || { lands: 37, ramp: 10, draw: 10, removal: 8, wipe: 3 };
+  const badge = built.commander_owned === false
+    ? `<span class="pill amber">Unowned · ${fmtUsd(built.commander_price_usd)}</span>`
+    : '<span class="pill good">Owned</span>';
+
+  target.innerHTML = `
+    <div style="margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      ${renderPips(built.color_identity)}
+      <strong>${cardLink(built.commander.name, built.commander.set_code, built.commander.collector_number)}</strong>
+      ${badge}
+      <span style="color:var(--muted)">${built.total_cards}/100 cards</span>
+    </div>
+    <div class="quota-line">
+      <span>Lands <strong>${rc.lands || 0}/${q.lands}</strong></span>
+      <span>Ramp <strong>${rc.ramp || 0}/${q.ramp}</strong></span>
+      <span>Draw <strong>${rc.draw || 0}/${q.draw}</strong></span>
+      <span>Removal <strong>${rc.removal || 0}/${q.removal}</strong></span>
+      <span>Wipes <strong>${rc.wipe || 0}/${q.wipe}</strong></span>
+      <span>Theme <strong>${rc.theme || 0}</strong></span>
+    </div>
+    ${(built.notes || []).map(n => `<div style="color:var(--amber);font-size:12px;margin-bottom:8px">${esc(n)}</div>`).join("")}
+    <table>
+      <thead><tr><th>Qty</th><th>Card</th><th>Role</th><th class="num">MV</th><th>Type</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="num">1</td>
+          <td><strong>${cardLink(built.commander.name, built.commander.set_code, built.commander.collector_number)}</strong></td>
+          <td><span class="pill amber">commander</span></td>
+          <td class="num">${built.commander.cmc}</td>
+          <td style="color:var(--muted)">${esc(built.commander.type_line)}</td>
+        </tr>
+        ${(built.cards || []).map(c => `
+          <tr>
+            <td class="num">${c.quantity}</td>
+            <td><strong>${cardLink(c.name, c.set_code, c.collector_number)}</strong></td>
+            <td><span class="pill">${esc(c.role)}</span></td>
+            <td class="num">${c.cmc}</td>
+            <td style="color:var(--muted)">${esc(c.type_line)}</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+}
+
+function toggleCollectionView() {
+  COLLECTION_VIEW = COLLECTION_VIEW === "table" ? "grid" : "table";
+  document.getElementById("view-toggle").textContent = COLLECTION_VIEW === "table" ? "Art Grid" : "Table";
+  renderCollection();
 }
 
 function renderCollection() {
@@ -358,29 +649,25 @@ function renderCollection() {
       if (!ci.includes(color)) return false;
     }
     if (q) {
-      const hay = [item.name, item.set_code, item.type_line, item.location, ...(item.roles || [])]
-        .join(" ").toLowerCase();
+      const hay = [item.name, item.set_code, item.type_line, item.location, ...(item.roles || [])].join(" ").toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
   });
 
   const target = document.getElementById("collection-body");
-  if (!filtered.length) {
-    target.innerHTML = '<div class="empty">No matching cards in collection.</div>';
-    return;
-  }
+  if (!filtered.length) { target.innerHTML = '<div class="empty">No matching cards.</div>'; return; }
 
   if (COLLECTION_VIEW === "grid") {
     target.innerHTML = '<div class="card-grid">' + filtered.map(c => `
       <div class="card-tile">
-        <img loading="lazy" src="${esc(c.image_url)}" alt="${esc(c.name)}" />
+        <a href="${esc(scryfallUrl(c.name, c.set_code, c.collector_number))}" target="_blank" rel="noopener noreferrer">
+          <img loading="lazy" src="${esc(c.image_url)}" alt="${esc(c.name)}" />
+        </a>
         <div class="meta">
-          <div class="name">${c.quantity}x ${esc(c.name)}</div>
-          <div>${renderPips(c.color_identity)} <span class="pill">${esc(c.set_code.toUpperCase())} #${esc(c.collector_number)}</span>${
-            c.finish !== "nonfoil" ? `<span class="pill foil">${esc(c.finish)}</span>` : ""
-          }</div>
-          <div style="margin-top:4px;color:var(--muted)">${fmtUsd(c.unit_usd)} · ${esc(c.location || "Unassigned")}</div>
+          <div class="name">${c.quantity}x ${cardLink(c.name, c.set_code, c.collector_number)}</div>
+          <div>${renderPips(c.color_identity)} <span class="pill">${esc(c.set_code.toUpperCase())}</span></div>
+          <div style="margin-top:3px;color:var(--muted)">${fmtUsd(c.unit_usd)} · ${esc(c.location || "-")}</div>
         </div>
       </div>
     `).join("") + '</div>';
@@ -388,236 +675,45 @@ function renderCollection() {
   }
 
   target.innerHTML = `
-    <div style="overflow-x:auto">
     <table>
-      <thead><tr>
-        <th>Qty</th><th>Card</th><th>Set</th><th>Finish</th><th>Colors</th>
-        <th>Roles</th><th>Location</th><th class="num">Unit $</th>
-      </tr></thead>
+      <thead><tr><th>Qty</th><th>Card</th><th>Colors</th><th>Location</th><th class="num">$</th></tr></thead>
       <tbody>
         ${filtered.map(c => `
           <tr>
-            <td class="num"><strong>${c.quantity}</strong></td>
-            <td><strong>${esc(c.name)}</strong><div style="font-size:12px;color:var(--muted)">${esc(c.type_line)}</div></td>
-            <td>${esc(c.set_code.toUpperCase())} #${esc(c.collector_number)}</td>
-            <td>${c.finish !== "nonfoil" ? `<span class="pill foil">${esc(c.finish)}</span>` : "nonfoil"}</td>
+            <td class="num">${c.quantity}</td>
+            <td><strong>${cardLink(c.name, c.set_code, c.collector_number)}</strong> <span style="color:var(--muted);font-size:12px">${esc(c.set_code.toUpperCase())} #${esc(c.collector_number)} · ${esc(c.type_line)}</span></td>
             <td>${renderPips(c.color_identity)}</td>
-            <td>${(c.roles || []).slice(0, 3).map(r => `<span class="pill">${esc(r)}</span>`).join("")}</td>
-            <td>${esc(c.location || "-")}</td>
+            <td style="color:var(--muted)">${esc(c.location || "-")}</td>
             <td class="num">${fmtUsd(c.unit_usd)}</td>
           </tr>
         `).join("")}
       </tbody>
     </table>
-    </div>
   `;
 }
 
-function openDeckGaps(deckId) {
-  SELECTED_DECK_ID = deckId;
-  document.getElementById("gaps-deck-select").value = deckId;
-  switchTab("gaps");
-  renderGaps();
-}
-
-function renderDeckRank() {
-  const q = document.getElementById("deck-search").value.trim().toLowerCase();
-  const sortMode = document.getElementById("deck-sort").value;
-  let decks = [...(STATE.decks || [])];
-  if (q) {
-    decks = decks.filter(d =>
-      [d.deck_name, d.deck_id, ...(d.commanders || [])].join(" ").toLowerCase().includes(q)
-    );
-  }
-  if (sortMode === "after_swaps") {
-    decks.sort((a, b) => a.missing_after_swaps - b.missing_after_swaps || a.missing_cost_usd - b.missing_cost_usd);
-  } else if (sortMode === "cost") {
-    decks.sort((a, b) => a.missing_cost_usd - b.missing_cost_usd || a.missing_count - b.missing_count);
-  } else {
-    decks.sort((a, b) => a.missing_count - b.missing_count || a.missing_after_swaps - b.missing_after_swaps);
-  }
-
-  const target = document.getElementById("rank-body");
-  if (!decks.length) {
-    target.innerHTML = '<div class="empty">No saved decks or precons yet. Run <code>mtg decks import-precons</code> or <code>mtg decks add</code>.</div>';
-    return;
-  }
-
-  target.innerHTML = `
-    <div style="overflow-x:auto">
-    <table>
-      <thead><tr>
-        <th>#</th><th>Deck / Commander</th><th>Colors</th><th>Owned (Non-Basic)</th>
-        <th class="num">Missing</th><th class="num">After Swaps</th><th class="num">Missing $</th><th></th>
-      </tr></thead>
-      <tbody>
-        ${decks.map((d, i) => {
-          const pct = d.total_nonbasic_cards ? Math.round((d.owned_count / d.total_nonbasic_cards) * 100) : 0;
-          return `
-            <tr class="clickable" onclick="openDeckGaps('${esc(d.deck_id)}')">
-              <td class="num">${i + 1}</td>
-              <td><strong>${esc(d.deck_name)}</strong><div style="font-size:12px;color:var(--muted)">${esc((d.commanders || []).join(" / ") || d.source)}</div></td>
-              <td>${renderPips(d.color_identity)}</td>
-              <td><span class="bar-track"><span class="bar-fill" style="width:${pct}%"></span></span>${d.owned_count}/${d.total_nonbasic_cards} (${pct}%)</td>
-              <td class="num">${d.missing_count}</td>
-              <td class="num"><span class="pill good">${d.missing_after_swaps}</span></td>
-              <td class="num">${fmtUsd(d.missing_cost_usd)}</td>
-              <td><button onclick="event.stopPropagation(); openDeckGaps('${esc(d.deck_id)}')">View Swaps</button></td>
-            </tr>
-          `;
-        }).join("")}
-      </tbody>
-    </table>
-    </div>
-  `;
-}
-
-function renderGaps() {
-  const deckId = document.getElementById("gaps-deck-select").value;
-  SELECTED_DECK_ID = deckId;
-  const deck = (STATE.decks || []).find(d => d.deck_id === deckId);
-  const summaryEl = document.getElementById("gaps-summary");
-  const target = document.getElementById("gaps-body");
-
-  if (!deck) {
-    summaryEl.textContent = "";
-    target.innerHTML = '<div class="empty">Select a deck to inspect missing cards and owned replacements.</div>';
-    return;
-  }
-
-  summaryEl.innerHTML = `${renderPips(deck.color_identity)} Owned <strong>${deck.owned_count}/${deck.total_nonbasic_cards}</strong> · Missing <strong>${deck.missing_count}</strong> (${fmtUsd(deck.missing_cost_usd)}) · After owned swaps: <strong>${deck.missing_after_swaps}</strong>`;
-
-  if (!deck.missing_items || !deck.missing_items.length) {
-    target.innerHTML = '<div class="empty">You already own every non-basic card in this deck!</div>';
-    return;
-  }
-
-  target.innerHTML = deck.missing_items.map(item => `
-    <div class="gap-card">
-      <div class="gap-missing">
-        <img class="thumb" loading="lazy" src="${esc(item.image_url)}" alt="${esc(item.name)}" />
-        <div>
-          <div style="font-weight:700">${esc(item.name)}</div>
-          <div style="color:var(--muted);font-size:12px;margin:2px 0">Cheapest: <strong>${fmtUsd(item.cheapest_usd)}</strong>${item.is_commander ? " · Commander" : ""}</div>
-          <div>${(item.roles || []).slice(0, 4).map(r => `<span class="pill">${esc(r)}</span>`).join("")}</div>
-        </div>
-      </div>
-      <div>
-        ${item.is_commander
-          ? '<div style="color:var(--amber);font-weight:600">Commander slot — no automatic replacement suggested.</div>'
-          : (item.swaps && item.swaps.length
-            ? '<div class="swaps-grid">' + item.swaps.map(sw => {
-                const pct = Math.round(sw.score * 100);
-                return `
-                  <div class="swap-box">
-                    <img class="thumb" style="width:54px" loading="lazy" src="${esc(sw.image_url)}" alt="${esc(sw.name)}" />
-                    <div style="min-width:0;flex:1">
-                      <div style="font-weight:700;font-size:13px">${esc(sw.name)}</div>
-                      <div style="font-size:11px;color:var(--muted)">MV ${sw.cmc} · ${esc(sw.type_line)}</div>
-                      <div class="score-bar"><div class="score-fill" style="width:${pct}%"></div></div>
-                      <div style="font-size:11px"><strong>${pct}% match</strong> ${sw.shared_tags.map(t => `<span class="pill">${esc(t)}</span>`).join("")}</div>
-                    </div>
-                  </div>
-                `;
-              }).join("") + '</div>'
-            : '<div style="color:var(--muted)">No legal owned replacements found in this color identity.</div>'
-          )
-        }
-      </div>
-    </div>
-  `).join("");
-}
-
-async function renderBuild() {
-  const cmdName = document.getElementById("build-cmd-select").value;
-  const target = document.getElementById("build-body");
-  if (!cmdName) {
-    target.innerHTML = '<div class="empty">No Commander-legal legendary creatures found in your owned collection.</div>';
-    return;
-  }
-
-  let built = (STATE.prebuilt_decks || {})[cmdName];
-  if (!built && IS_LIVE_SERVER) {
-    target.innerHTML = '<div class="empty">Drafting 100-card deck from owned cards...</div>';
-    const resp = await fetch("/api/build?commander=" + encodeURIComponent(cmdName));
-    if (resp.ok) {
-      built = await resp.json();
-      STATE.prebuilt_decks[cmdName] = built;
+async function handleExport(sel) {
+  const fmt = sel.value;
+  sel.value = "";
+  if (!fmt) return;
+  if (fmt === "text") {
+    let txt = (STATE.exports || {}).text || "";
+    if (IS_LIVE_SERVER && !txt) {
+      const resp = await fetch("/api/export?to=text");
+      txt = await resp.text();
     }
-  }
-  ACTIVE_BUILD = built;
-  if (!built) {
-    target.innerHTML = '<div class="empty">Run <code>mtg build "' + esc(cmdName) + '"</code> or use <code>mtg ui</code> to draft this commander on demand.</div>';
+    await navigator.clipboard.writeText(txt);
+    alert("Copied Moxfield text to clipboard.");
     return;
   }
-
-  const rc = built.role_counts || {};
-  const q = built.quotas || { lands: 37, ramp: 10, draw: 10, removal: 8, wipe: 3 };
-  const groups = ["lands", "ramp", "draw", "removal", "wipe", "theme"];
-
-  target.innerHTML = `
-    <div style="margin-bottom:12px">
-      ${renderPips(built.color_identity)}
-      <strong>${esc(built.commander.name)}</strong> — <strong>${built.total_cards}/100</strong> owned cards
-    </div>
-    ${(built.notes || []).map(n => `<div class="pill foil" style="display:block;margin-bottom:6px;padding:6px 10px">${esc(n)}</div>`).join("")}
-    <div class="quotas">
-      ${groups.map(g => `
-        <div class="quota-box">
-          <div style="font-size:12px;color:var(--muted);text-transform:uppercase">${g}</div>
-          <div style="font-size:20px;font-weight:700">${rc[g] || 0}${q[g] ? " / " + q[g] : ""}</div>
-        </div>
-      `).join("")}
-    </div>
-    <div style="overflow-x:auto">
-    <table>
-      <thead><tr><th>Qty</th><th>Card</th><th>Role</th><th>MV</th><th>Type</th></tr></thead>
-      <tbody>
-        <tr>
-          <td class="num">1</td>
-          <td><strong>${esc(built.commander.name)}</strong> (${esc(built.commander.set_code.toUpperCase())} #${esc(built.commander.collector_number)})</td>
-          <td><span class="pill foil">commander</span></td>
-          <td class="num">${built.commander.cmc}</td>
-          <td>${esc(built.commander.type_line)}</td>
-        </tr>
-        ${(built.cards || []).map(c => `
-          <tr>
-            <td class="num">${c.quantity}</td>
-            <td><strong>${esc(c.name)}</strong> <span style="color:var(--muted)">(${esc(c.set_code.toUpperCase())} #${esc(c.collector_number)})</span></td>
-            <td><span class="pill">${esc(c.role)}</span></td>
-            <td class="num">${c.cmc}</td>
-            <td>${esc(c.type_line)}</td>
-          </tr>
-        `).join("")}
-      </tbody>
-    </table>
-    </div>
-  `;
-}
-
-function downloadExport(fmt) {
-  if (IS_LIVE_SERVER) {
-    window.location.href = "/api/export?to=" + encodeURIComponent(fmt);
-    return;
-  }
+  if (IS_LIVE_SERVER) { window.location.href = "/api/export?to=" + encodeURIComponent(fmt); return; }
   const content = (STATE.exports || {})[fmt] || "";
   const blob = new Blob([content], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = url;
+  a.href = URL.createObjectURL(blob);
   a.download = `mtg-shelf-${fmt}.csv`;
   a.click();
-  URL.revokeObjectURL(url);
-}
-
-async function copyExportText() {
-  let txt = (STATE.exports || {}).text || "";
-  if (IS_LIVE_SERVER && !txt) {
-    const resp = await fetch("/api/export?to=text");
-    txt = await resp.text();
-  }
-  await navigator.clipboard.writeText(txt);
-  alert("Copied Moxfield deck text to clipboard!");
+  URL.revokeObjectURL(a.href);
 }
 
 async function copyBuiltDeck() {
@@ -627,31 +723,16 @@ async function copyBuiltDeck() {
     ...(ACTIVE_BUILD.cards || []).map(c => `${c.quantity} ${c.name} (${c.set_code.toUpperCase()}) ${c.collector_number}`)
   ];
   await navigator.clipboard.writeText(lines.join("\n") + "\n");
-  alert("Copied drafted Commander list to clipboard!");
-}
-
-async function reloadLiveData() {
-  const resp = await fetch("/api/data");
-  if (!resp.ok) return;
-  STATE = await resp.json();
-  init();
+  alert("Copied 100-card list to clipboard.");
 }
 
 function init() {
-  if (IS_LIVE_SERVER) {
-    document.getElementById("refresh-btn").style.display = "inline-block";
-    document.getElementById("mode-badge").textContent = "Live Localhost Server";
-  } else {
-    document.getElementById("mode-badge").textContent = "Static Report";
-  }
-  renderKpis();
+  renderHeaderStats();
   populateSelectors();
-  renderCollection();
-  renderDeckRank();
-  renderGaps();
+  renderDecks();
   renderBuild();
+  renderCollection();
 }
-
 init();
 </script>
 </body>

@@ -18,7 +18,8 @@ from mtgshelf.io.moxfield import export_moxfield_csv
 from mtgshelf.io.text import export_moxfield_text
 from mtgshelf.recommend.build import build_commander_deck
 from mtgshelf.recommend.roles import RoleResolver, load_recommend_config
-from mtgshelf.ui.payload import build_dashboard_payload
+from mtgshelf.recommend.substitute import owned_unique_printings
+from mtgshelf.ui.payload import build_dashboard_payload, scryfall_image_url
 from mtgshelf.ui.template import render_dashboard_html
 
 
@@ -82,8 +83,43 @@ def create_ui_server(
                     self._send_bytes(body, content_type="application/json; charset=utf-8")
                     return
 
+                if path == "/api/commanders":
+                    query = (params.get("q") or [""])[0].strip()
+                    limit_raw = (params.get("limit") or ["20"])[0].strip()
+                    limit = max(1, min(50, int(limit_raw) if limit_raw.isdigit() else 20))
+                    store = CollectionStore(root)
+                    rows = store.read_rows()
+                    with CardCatalog(get_cards_db_path(root)) as catalog:
+                        owned_oracles = set(owned_unique_printings(rows, catalog).keys())
+                        matches = catalog.search_commanders(query, limit=limit)
+                        results = [
+                            {
+                                "name": c.name,
+                                "color_identity": c.color_identity,
+                                "owned": (c.oracle_id or c.scryfall_id) in owned_oracles,
+                                "price_usd": (
+                                    catalog.cheapest_price_usd(c.oracle_id)
+                                    if c.oracle_id
+                                    else c.price_usd
+                                )
+                                or c.price_usd,
+                                "edhrec_rank": c.edhrec_rank,
+                                "type_line": c.type_line,
+                                "image_url": scryfall_image_url(c, c.scryfall_id),
+                            }
+                            for c in matches
+                        ]
+                    body = json.dumps({"results": results}, ensure_ascii=False).encode("utf-8")
+                    self._send_bytes(body, content_type="application/json; charset=utf-8")
+                    return
+
                 if path == "/api/build":
                     commander = (params.get("commander") or [""])[0].strip()
+                    allow_unowned = (params.get("allow_unowned") or ["0"])[0].strip().lower() in (
+                        "1",
+                        "true",
+                        "yes",
+                    )
                     if not commander:
                         self._send_bytes(
                             b'{"error":"Missing commander query parameter"}',
@@ -98,7 +134,14 @@ def create_ui_server(
                         CardCatalog(get_cards_db_path(root)) as catalog,
                         RoleResolver(get_oracle_tags_db_path(root)) as roles,
                     ):
-                        built = build_commander_deck(commander, rows, catalog, roles, config=cfg)
+                        built = build_commander_deck(
+                            commander,
+                            rows,
+                            catalog,
+                            roles,
+                            config=cfg,
+                            allow_unowned_commander=allow_unowned,
+                        )
                     body = json.dumps(built.model_dump(mode="json"), ensure_ascii=False).encode(
                         "utf-8"
                     )

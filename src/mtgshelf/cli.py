@@ -1,12 +1,12 @@
 """CLI entry point for the ``mtg`` command."""
 
-from __future__ import annotations
-
 import hashlib
 import json
-from datetime import UTC, datetime
+from datetime import datetime, timezone
+
+UTC = timezone.utc
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, List, Literal, Optional
 
 import typer
 from rich.console import Console
@@ -98,7 +98,7 @@ def cards_sync(
         typer.Option(help="Scryfall bulk data type (default: default_cards)."),
     ] = DEFAULT_BULK_TYPE,
     from_file: Annotated[
-        Path | None,
+        Optional[Path],
         typer.Option(
             "--from-file",
             help="Build cards.sqlite from a local Scryfall .jsonl.gz/.jsonl/.json file.",
@@ -116,7 +116,7 @@ def cards_sync(
         ),
     ] = False,
     data_dir: Annotated[
-        Path | None,
+        Optional[Path],
         typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
     ] = None,
 ) -> None:
@@ -153,7 +153,7 @@ def cards_sync(
 @cards_app.command("info")
 def cards_info(
     data_dir: Annotated[
-        Path | None,
+        Optional[Path],
         typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
     ] = None,
 ) -> None:
@@ -176,19 +176,19 @@ def cards_info(
 @cards_app.command("lookup")
 def cards_lookup(
     set_code: Annotated[
-        str | None,
+        Optional[str],
         typer.Option("--set", "-s", help="Set code (e.g., cmr)."),
     ] = None,
     collector_number: Annotated[
-        str | None,
+        Optional[str],
         typer.Option("--number", "-n", help="Collector number (e.g., 472)."),
     ] = None,
     name: Annotated[
-        str | None,
+        Optional[str],
         typer.Option("--name", help="Card name (full or front face of a DFC)."),
     ] = None,
     scryfall_id: Annotated[
-        str | None,
+        Optional[str],
         typer.Option("--scryfall-id", help="Exact Scryfall UUID."),
     ] = None,
     as_json: Annotated[
@@ -196,7 +196,7 @@ def cards_lookup(
         typer.Option("--json", help="Print machine-readable JSON output."),
     ] = False,
     data_dir: Annotated[
-        Path | None,
+        Optional[Path],
         typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
     ] = None,
 ) -> None:
@@ -275,11 +275,11 @@ def import_collection(
         ),
     ],
     location: Annotated[
-        str | None,
+        Optional[str],
         typer.Option("--location", help="Override location/binder label for imported cards."),
     ] = None,
     batch_id: Annotated[
-        str | None,
+        Optional[str],
         typer.Option("--batch-id", help="Explicit batch ID (defaults to date + file hash)."),
     ] = None,
     include_non_binders: Annotated[
@@ -294,7 +294,7 @@ def import_collection(
         typer.Option("--dry-run", help="Resolve rows and preview without writing collection.csv."),
     ] = False,
     data_dir: Annotated[
-        Path | None,
+        Optional[Path],
         typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
     ] = None,
 ) -> None:
@@ -398,15 +398,15 @@ def export_collection(
         ),
     ],
     output: Annotated[
-        Path | None,
+        Optional[Path],
         typer.Option("--output", "-o", help="Write export to a file instead of stdout."),
     ] = None,
     location: Annotated[
-        str | None,
+        Optional[str],
         typer.Option("--location", help="Export only cards in this location/binder."),
     ] = None,
     data_dir: Annotated[
-        Path | None,
+        Optional[Path],
         typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
     ] = None,
 ) -> None:
@@ -426,7 +426,7 @@ def export_collection(
         rows = [r for r in rows if r.location.strip().lower() == loc_norm]
 
     db_path = get_cards_db_path(data_dir)
-    catalog: CardCatalog | None = None
+    catalog: Optional[CardCatalog] = None
     try:
         if db_path.exists() and fmt in ("manabox", "archidekt"):
             catalog = CardCatalog(db_path)
@@ -458,7 +458,7 @@ def undo_batch(
         typer.Argument(help="Batch ID to reverse from ledger.jsonl."),
     ],
     data_dir: Annotated[
-        Path | None,
+        Optional[Path],
         typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
     ] = None,
 ) -> None:
@@ -479,7 +479,7 @@ def undo_batch(
 @app.command("status")
 def collection_status(
     data_dir: Annotated[
-        Path | None,
+        Optional[Path],
         typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
     ] = None,
 ) -> None:
@@ -503,7 +503,7 @@ def collection_status(
 @app.command("scan")
 def scan_photos(
     photos: Annotated[
-        list[Path],
+        List[Path],
         typer.Argument(help="One or more card photo paths to scan."),
     ],
     template: Annotated[
@@ -518,7 +518,7 @@ def scan_photos(
         typer.Option("--model", help="Gemini model name when using GEMINI_API_KEY."),
     ] = DEFAULT_GEMINI_MODEL,
     data_dir: Annotated[
-        Path | None,
+        Optional[Path],
         typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
     ] = None,
 ) -> None:
@@ -557,7 +557,7 @@ def resolve_batch_cmd(
         ),
     ] = DEFAULT_MIN_EXACT_CONFIDENCE,
     data_dir: Annotated[
-        Path | None,
+        Optional[Path],
         typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
     ] = None,
 ) -> None:
@@ -633,7 +633,7 @@ def apply_batch_cmd(
         ),
     ] = False,
     data_dir: Annotated[
-        Path | None,
+        Optional[Path],
         typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
     ] = None,
 ) -> None:
@@ -684,15 +684,15 @@ def decks_add(
         typer.Argument(help="Path to a pasted decklist text file."),
     ],
     name: Annotated[
-        str | None,
+        Optional[str],
         typer.Option("--name", help="Display name for the saved deck (defaults to file stem)."),
     ] = None,
     commander: Annotated[
-        list[str] | None,
+        Optional[List[str]],
         typer.Option("--commander", "-c", help="Explicit commander card name (repeatable)."),
     ] = None,
     data_dir: Annotated[
-        Path | None,
+        Optional[Path],
         typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
     ] = None,
 ) -> None:
@@ -726,15 +726,15 @@ def decks_add(
 @decks_app.command("import-precons")
 def decks_import_precons(
     from_dir: Annotated[
-        Path | None,
+        Optional[Path],
         typer.Option("--from-dir", help="Load local MTGJSON precon .json files from a folder."),
     ] = None,
     limit: Annotated[
-        int | None,
+        Optional[int],
         typer.Option("--limit", help="Maximum number of MTGJSON precons to download."),
     ] = None,
     data_dir: Annotated[
-        Path | None,
+        Optional[Path],
         typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
     ] = None,
 ) -> None:
@@ -760,7 +760,7 @@ def decks_import_precons(
 @decks_app.command("rank")
 def decks_rank(
     top: Annotated[
-        int | None,
+        Optional[int],
         typer.Option("--top", help="Show only the top N ranked decks."),
     ] = None,
     as_json: Annotated[
@@ -768,7 +768,7 @@ def decks_rank(
         typer.Option("--json", help="Print machine-readable JSON output."),
     ] = False,
     data_dir: Annotated[
-        Path | None,
+        Optional[Path],
         typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
     ] = None,
 ) -> None:
@@ -826,14 +826,14 @@ def decks_rank(
 @cards_app.command("sync-tags")
 def cards_sync_tags(
     from_file: Annotated[
-        Path | None,
+        Optional[Path],
         typer.Option(
             "--from-file",
             help="Build oracle_tags.sqlite from a local Scryfall oracle_tags file.",
         ),
     ] = None,
     data_dir: Annotated[
-        Path | None,
+        Optional[Path],
         typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
     ] = None,
 ) -> None:
@@ -866,7 +866,7 @@ def decks_gaps(
         typer.Option("--json", help="Print machine-readable JSON output."),
     ] = False,
     data_dir: Annotated[
-        Path | None,
+        Optional[Path],
         typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
     ] = None,
 ) -> None:
@@ -939,7 +939,7 @@ def build_deck_cmd(
         typer.Argument(help="Commander card name (must be owned in collection.csv)."),
     ],
     output: Annotated[
-        Path | None,
+        Optional[Path],
         typer.Option("--output", "-o", help="Write drafted decklist in Moxfield text format."),
     ] = None,
     as_json: Annotated[
@@ -947,7 +947,7 @@ def build_deck_cmd(
         typer.Option("--json", help="Print machine-readable JSON output."),
     ] = False,
     data_dir: Annotated[
-        Path | None,
+        Optional[Path],
         typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
     ] = None,
 ) -> None:
@@ -1022,7 +1022,7 @@ def ui_cmd(
         typer.Option("--no-browser", help="Do not automatically open the default browser."),
     ] = False,
     data_dir: Annotated[
-        Path | None,
+        Optional[Path],
         typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
     ] = None,
 ) -> None:
@@ -1048,7 +1048,7 @@ def ui_cmd(
 @app.command("report")
 def report_cmd(
     output: Annotated[
-        Path | None,
+        Optional[Path],
         typer.Option(
             "--output",
             "-o",
@@ -1060,7 +1060,7 @@ def report_cmd(
         typer.Option("--top-decks", help="Maximum ranked decks embedded in the report."),
     ] = 50,
     data_dir: Annotated[
-        Path | None,
+        Optional[Path],
         typer.Option("--data-dir", help="Override MTG_DATA_DIR for this command."),
     ] = None,
 ) -> None:

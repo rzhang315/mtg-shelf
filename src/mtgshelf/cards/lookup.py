@@ -153,6 +153,46 @@ class CardCatalog:
             return None
         return float(row["min_usd"])
 
+    def search_commanders(self, query: str, *, limit: int = 25) -> list[CardPrinting]:
+        """Search Commander-legal legendary creatures / commanders in local cards.sqlite."""
+        conn = self._connect()
+        norm = normalize_card_name(query)
+        like = f"%{norm}%" if norm else "%"
+        rows = conn.execute(
+            """
+            SELECT * FROM cards
+            WHERE commander_legality = 'legal'
+              AND (
+                (LOWER(type_line) LIKE '%legendary%' AND LOWER(type_line) LIKE '%creature%')
+                OR LOWER(oracle_text) LIKE '%can be your commander%'
+              )
+              AND (name_norm LIKE ? OR front_name_norm LIKE ?)
+            ORDER BY
+              CASE WHEN name_norm = ? OR front_name_norm = ? THEN 0
+                   WHEN name_norm LIKE ? OR front_name_norm LIKE ? THEN 1
+                   ELSE 2 END,
+              CASE WHEN edhrec_rank IS NULL THEN 999999 ELSE edhrec_rank END ASC,
+              CASE WHEN price_usd IS NULL THEN 1 ELSE 0 END ASC,
+              price_usd ASC,
+              released_at DESC
+            LIMIT ?
+            """,
+            (like, like, norm, norm, f"{norm}%", f"{norm}%", max(limit * 8, 80)),
+        ).fetchall()
+
+        deduped: list[CardPrinting] = []
+        seen_oracle: set[str] = set()
+        for row in rows:
+            card = row_to_card(row)
+            key = card.oracle_id or card.name_norm
+            if key in seen_oracle:
+                continue
+            seen_oracle.add(key)
+            deduped.append(card)
+            if len(deduped) >= limit:
+                break
+        return deduped
+
     def resolve_printing(
         self,
         *,
