@@ -117,6 +117,8 @@ class UIDeckEntry(BaseModel):
     deck_name: str
     source: str
     created_at: str = ""
+    summary: str = ""
+    style_tags: list[str] = Field(default_factory=list)
     commanders: list[str] = Field(default_factory=list)
     color_identity: list[str] = Field(default_factory=list)
     total_nonbasic_cards: int
@@ -334,6 +336,8 @@ def build_dashboard_payload(
             if raw_deck is None:
                 continue
             ui_deck.created_at = raw_deck.created_at
+            ui_deck.summary = raw_deck.summary
+            ui_deck.style_tags = list(raw_deck.style_tags)
             if ui_deck.missing_count != 0:
                 continue
             deck_cards: list[UIDeckCardItem] = []

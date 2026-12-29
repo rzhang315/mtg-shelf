@@ -44,6 +44,8 @@ class Deck(BaseModel):
     commanders: list[DeckCard] = Field(default_factory=list)
     mainboard: list[DeckCard] = Field(default_factory=list)
     color_identity: list[str] = Field(default_factory=list)
+    summary: str = ""
+    style_tags: list[str] = Field(default_factory=list)
     created_at: str = Field(default_factory=lambda: datetime.now(UTC).isoformat())
 
     def all_cards(self) -> list[DeckCard]:

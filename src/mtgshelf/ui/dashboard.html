@@ -54,7 +54,7 @@
   button { cursor: pointer; font-weight: 600; }
   button:hover, select:hover { border-color: var(--accent); }
   .tabs {
-    display: flex; gap: 4px; margin: 14px 0 18px; border-bottom: 1px solid var(--border);
+    display: flex; gap: 6px; margin: 14px 0 18px; border-bottom: 1px solid var(--border);
   }
   .tab {
     background: transparent; border: none; border-bottom: 2px solid transparent;
@@ -64,15 +64,10 @@
   .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
   .panel { display: none; }
   .panel.active { display: block; }
-  .section-title {
-    margin: 20px 0 10px; font-size: 12px; font-weight: 700;
-    text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted);
-  }
-  .section-title:first-child { margin-top: 0; }
   .toolbar {
     display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px;
   }
-  .toolbar input[type="search"] { flex: 1 1 220px; min-width: 180px; }
+  .toolbar input[type="search"] { flex: 1 1 240px; min-width: 200px; }
   .check-label {
     display: inline-flex; align-items: center; gap: 6px; font-size: 13px;
     color: var(--muted); cursor: pointer; user-select: none; padding: 4px 6px;
@@ -101,12 +96,17 @@
   .back-link:hover { text-decoration: underline; }
   .detail-head {
     display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
-    gap: 10px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+    gap: 10px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
   }
   .detail-head h2 { margin: 0; font-size: 18px; display: inline-flex; align-items: center; gap: 8px; }
-  .subtabs { display: inline-flex; gap: 12px; font-size: 13px; }
+  .synergy-box {
+    background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--accent);
+    border-radius: var(--radius); padding: 11px 14px; margin-bottom: 14px;
+    font-size: 13.5px; line-height: 1.5; color: var(--text);
+  }
+  .subtabs { display: inline-flex; gap: 14px; font-size: 13px; }
   .subtab {
-    background: none; border: none; padding: 2px 0; color: var(--muted);
+    background: none; border: none; padding: 3px 0; color: var(--muted);
     border-bottom: 2px solid transparent; border-radius: 0; font-weight: 600;
   }
   .subtab.active { color: var(--accent); border-bottom-color: var(--accent); }
@@ -158,8 +158,8 @@
   .score-bar { height: 5px; background: var(--border); border-radius: 999px; overflow: hidden; margin: 4px 0; }
   .score-fill { height: 100%; background: var(--green); }
   .cmd-results {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-    gap: 8px; margin-bottom: 12px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 8px; margin-bottom: 14px;
   }
   .cmd-result {
     background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
@@ -199,42 +199,32 @@
 
   <nav class="tabs" role="tablist">
     <button class="tab active" data-tab="decks" onclick="switchTab('decks')">Decks</button>
-    <button class="tab" data-tab="build" onclick="switchTab('build')">Build</button>
     <button class="tab" data-tab="collection" onclick="switchTab('collection')">Collection</button>
   </nav>
 
   <section id="panel-decks" class="panel active">
     <div id="decks-list-view">
-      <div id="owned-decks-wrap"></div>
-      <div id="brew-decks-wrap"></div>
-      <div class="section-title">Precons to Build Next</div>
       <div class="toolbar">
-        <input id="deck-search" type="search" placeholder="Filter precons by name or commander..." oninput="renderDecks()" />
-        <select id="deck-sort" onchange="renderDecks()">
-          <option value="after_swaps" selected>Fewest Gaps After Swaps</option>
-          <option value="missing">Fewest Missing (Raw)</option>
-          <option value="cost">Cheapest Missing $</option>
+        <input id="deck-search" type="search" placeholder="Filter decks or type any Scryfall commander to draft..." oninput="onDeckSearchInput()" />
+        <select id="deck-style" onchange="renderDecks()">
+          <option value="">All Styles</option>
         </select>
+        <label class="check-label">
+          <input id="show-precons" type="checkbox" onchange="renderDecks()" />
+          Show unowned precons
+        </label>
       </div>
-      <div id="precon-decks-wrap"></div>
+      <div id="cmd-draft-results"></div>
+      <div id="decks-table-wrap"></div>
     </div>
 
     <div id="deck-detail-view" style="display:none">
       <button class="back-link" onclick="closeDeckDetail()">← All Decks</button>
       <div id="deck-detail-head" class="detail-head"></div>
+      <div id="deck-detail-summary"></div>
       <div id="deck-detail-controls" class="toolbar"></div>
       <div id="deck-detail-body"></div>
     </div>
-  </section>
-
-  <section id="panel-build" class="panel">
-    <div class="toolbar">
-      <select id="build-cmd-select" onchange="renderBuild()"></select>
-      <input id="cmd-any-search" type="search" placeholder="Or search any Scryfall commander (e.g. Queen Marchesa)..." oninput="debouncedCommanderSearch()" />
-      <button onclick="copyBuiltDeck()">Copy List</button>
-    </div>
-    <div id="cmd-search-results"></div>
-    <div id="build-body"></div>
   </section>
 
   <section id="panel-collection" class="panel">
@@ -272,8 +262,8 @@ let STATE = EMBEDDED_DATA;
 let COLLECTION_VIEW = "table";
 let SELECTED_DECK_ID = "";
 let SELECTED_VERSION_IDS = [];
+let ACTIVE_DRAFT = null;
 let UNSWAPPED_ONLY = false;
-let ACTIVE_BUILD = null;
 let CMD_SEARCH_TIMER = null;
 
 function esc(s) {
@@ -294,6 +284,12 @@ function scryfallUrl(name, setCode, num) {
 }
 function cardLink(name, setCode, num) {
   return `<a class="card-link" href="${esc(scryfallUrl(name, setCode, num))}" target="_blank" rel="noopener noreferrer">${esc(name)}</a>`;
+}
+function fmtShortDate(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 function switchTab(name) {
@@ -316,16 +312,16 @@ function populateSelectors() {
     (STATE.locations || []).map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join("");
   locSel.value = prevLoc;
 
-  const cmdSel = document.getElementById("build-cmd-select");
-  const prevCmd = cmdSel.value;
-  const opts = (STATE.commander_options && STATE.commander_options.length)
-    ? STATE.commander_options
-    : (STATE.owned_commanders || []).map(name => ({ name, color_identity: [], location: "" }));
-  cmdSel.innerHTML = opts.map(c => {
-    const ci = c.color_identity && c.color_identity.length ? c.color_identity.join("") : "C";
-    return `<option value="${esc(c.name)}">[${esc(ci)}] ${esc(c.name)}</option>`;
-  }).join("");
-  if (prevCmd && opts.some(c => c.name === prevCmd)) cmdSel.value = prevCmd;
+  const styleSel = document.getElementById("deck-style");
+  const prevStyle = styleSel.value;
+  const tagSet = new Set();
+  for (const d of (STATE.decks || [])) {
+    for (const t of (d.style_tags || [])) tagSet.add(t);
+  }
+  const tags = [...tagSet].sort((a, b) => a.localeCompare(b));
+  styleSel.innerHTML = '<option value="">All Styles</option>' +
+    tags.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
+  styleSel.value = prevStyle;
 }
 
 function dedupDecks(decks) {
@@ -348,106 +344,112 @@ function groupByCommander(decks) {
   const result = [];
   for (const [commander, versions] of groups.entries()) {
     versions.sort((a, b) => (b.created_at || "").localeCompare(a.created_at || "") || a.deck_name.localeCompare(b.deck_name));
-    result.push({ commander, versions, latest: versions[0] });
+    const latest = versions[0];
+    const allTags = [...new Set(versions.flatMap(v => v.style_tags || []))];
+    result.push({
+      commander,
+      versions,
+      latest,
+      tags: allTags,
+      minMissing: Math.min(...versions.map(v => v.missing_count)),
+      isBrewOnly: versions.every(v => v.source === "brew"),
+    });
   }
-  result.sort((a, b) => (b.latest.created_at || "").localeCompare(a.latest.created_at || "") || a.commander.localeCompare(b.commander));
+  // Rank by fewest missing cards first; within 0-missing, put My Decks before Brew Ideas, then newest first.
+  result.sort((a, b) =>
+    a.minMissing - b.minMissing ||
+    (a.isBrewOnly ? 1 : 0) - (b.isBrewOnly ? 1 : 0) ||
+    (b.latest.created_at || "").localeCompare(a.latest.created_at || "") ||
+    a.commander.localeCompare(b.commander)
+  );
   return result;
 }
 
+function onDeckSearchInput() {
+  renderDecks();
+  if (CMD_SEARCH_TIMER) clearTimeout(CMD_SEARCH_TIMER);
+  CMD_SEARCH_TIMER = setTimeout(runInlineCommanderSearch, 220);
+}
+
+async function runInlineCommanderSearch() {
+  const q = document.getElementById("deck-search").value.trim();
+  const box = document.getElementById("cmd-draft-results");
+  if (!q || q.length < 2 || !IS_LIVE_SERVER) { box.innerHTML = ""; return; }
+  const resp = await fetch("/api/commanders?q=" + encodeURIComponent(q) + "&limit=6");
+  if (!resp.ok) { box.innerHTML = ""; return; }
+  const results = (await resp.json()).results || [];
+  if (!results.length) { box.innerHTML = ""; return; }
+  box.innerHTML = `
+    <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.04em;color:var(--muted);margin-bottom:6px">
+      Draft 100-card deck from owned cards for any commander
+    </div>
+    <div class="cmd-results">
+      ${results.map(c => `
+        <div class="cmd-result" onclick="openCommanderDraft('${esc(c.name).replace(/'/g, "\\'")}')">
+          <img class="thumb" style="width:40px" loading="lazy" src="${esc(c.image_url)}" alt="${esc(c.name)}" />
+          <div style="min-width:0;flex:1">
+            <div style="font-weight:700;font-size:13px">${esc(c.name)}</div>
+            <div>${renderPips(c.color_identity)} ${c.owned ? '<span class="pill good">Owned</span>' : `<span class="pill amber">Unowned · ${fmtUsd(c.price_usd)}</span>`}</div>
+          </div>
+        </div>
+      `).join("")}
+    </div>
+  `;
+}
+
 function renderDecks() {
-  const all = dedupDecks(STATE.decks || []);
-  const myOwned = all.filter(d => d.missing_count === 0 && d.source !== "brew");
-  const brews = all.filter(d => d.source === "brew");
   const q = document.getElementById("deck-search").value.trim().toLowerCase();
-  const sortMode = document.getElementById("deck-sort").value;
+  const styleFilter = document.getElementById("deck-style").value;
+  const showPrecons = document.getElementById("show-precons").checked;
 
-  const ownedWrap = document.getElementById("owned-decks-wrap");
-  if (myOwned.length) {
-    const grouped = groupByCommander(myOwned);
-    ownedWrap.innerHTML = `
-      <div class="section-title">My Decks (${grouped.length})</div>
-      <table>
-        <thead><tr><th>Commander</th><th>Latest Version</th><th>Colors</th><th class="num">Versions</th></tr></thead>
-        <tbody>
-          ${grouped.map(g => {
-            const ids = g.versions.map(v => v.deck_id);
-            return `
-              <tr class="clickable" onclick='openCommanderGroup(${JSON.stringify(ids)})'>
-                <td><strong>${esc(g.commander)}</strong></td>
-                <td style="color:var(--muted)">${esc(g.latest.deck_name)}</td>
-                <td>${renderPips(g.latest.color_identity)}</td>
-                <td class="num"><span class="pill good">${g.versions.length}</span></td>
-              </tr>
-            `;
-          }).join("")}
-        </tbody>
-      </table>
-    `;
-  } else {
-    ownedWrap.innerHTML = "";
+  let decks = dedupDecks(STATE.decks || []);
+  if (!showPrecons) {
+    decks = decks.filter(d => d.source !== "mtgjson_precon" || d.missing_count === 0);
   }
-
-  const brewWrap = document.getElementById("brew-decks-wrap");
-  if (brews.length) {
-    const groupedBrews = groupByCommander(brews);
-    brewWrap.innerHTML = `
-      <div class="section-title">Owned Brew Ideas (${groupedBrews.length})</div>
-      <table>
-        <thead><tr><th>Commander</th><th>Deck Concept</th><th>Colors</th><th class="num">Status</th></tr></thead>
-        <tbody>
-          ${groupedBrews.map(g => {
-            const ids = g.versions.map(v => v.deck_id);
-            return `
-              <tr class="clickable" onclick='openCommanderGroup(${JSON.stringify(ids)})'>
-                <td><strong>${esc(g.commander)}</strong></td>
-                <td style="color:var(--muted)">${esc(g.latest.deck_name)}</td>
-                <td>${renderPips(g.latest.color_identity)}</td>
-                <td class="num"><span class="pill good">100% Owned</span></td>
-              </tr>
-            `;
-          }).join("")}
-        </tbody>
-      </table>
-    `;
-  } else {
-    brewWrap.innerHTML = "";
+  let groups = groupByCommander(decks);
+  if (styleFilter) {
+    groups = groups.filter(g => g.tags.includes(styleFilter));
   }
-
-  let precons = all.filter(d => d.missing_count > 0 && d.source !== "brew");
   if (q) {
-    precons = precons.filter(d =>
-      [d.deck_name, d.deck_id, ...(d.commanders || [])].join(" ").toLowerCase().includes(q)
-    );
-  }
-  if (sortMode === "cost") {
-    precons.sort((a, b) => a.missing_cost_usd - b.missing_cost_usd || a.missing_after_swaps - b.missing_after_swaps);
-  } else if (sortMode === "missing") {
-    precons.sort((a, b) => a.missing_count - b.missing_count || a.missing_after_swaps - b.missing_after_swaps);
-  } else {
-    precons.sort((a, b) => a.missing_after_swaps - b.missing_after_swaps || a.missing_count - b.missing_count || a.missing_cost_usd - b.missing_cost_usd);
+    groups = groups.filter(g => {
+      const hay = [
+        g.commander,
+        ...g.tags,
+        ...g.versions.flatMap(v => [v.deck_name, v.summary || ""]),
+      ].join(" ").toLowerCase();
+      return hay.includes(q);
+    });
   }
 
-  const wrap = document.getElementById("precon-decks-wrap");
-  if (!precons.length) {
-    wrap.innerHTML = '<div class="empty">No matching precons.</div>';
+  const wrap = document.getElementById("decks-table-wrap");
+  if (!groups.length) {
+    wrap.innerHTML = '<div class="empty">No matching decks. Type a commander name above to draft one on the fly.</div>';
     return;
   }
+
   wrap.innerHTML = `
     <table>
       <thead><tr>
-        <th>Deck</th><th>Colors</th><th class="num">Owned</th>
-        <th class="num">Gaps After Swaps</th><th class="num">Full Missing $</th>
+        <th>Commander &amp; Latest List</th><th>Style</th><th>Colors</th><th class="num">Missing</th>
       </tr></thead>
       <tbody>
-        ${precons.map(d => {
-          const pct = d.total_nonbasic_cards ? Math.round((d.owned_count / d.total_nonbasic_cards) * 100) : 0;
+        ${groups.map(g => {
+          const ids = g.versions.map(v => v.deck_id);
+          const vMeta = g.versions.length > 1
+            ? ` · ${g.versions.length} versions`
+            : (g.isBrewOnly ? " · Brew Idea" : "");
+          const missHtml = g.minMissing === 0
+            ? '<span class="pill good">0</span>'
+            : `<span class="pill amber">${g.minMissing}</span>`;
           return `
-            <tr class="clickable" onclick="openDeckDetail('${esc(d.deck_id)}')">
-              <td><strong>${esc(d.deck_name)}</strong> <span style="color:var(--muted);font-size:12px">· ${esc((d.commanders || []).join(" / "))}</span></td>
-              <td>${renderPips(d.color_identity)}</td>
-              <td class="num">${d.owned_count}/${d.total_nonbasic_cards} (${pct}%)</td>
-              <td class="num"><span class="pill good">${d.missing_after_swaps}</span></td>
-              <td class="num">${fmtUsd(d.missing_cost_usd)}</td>
+            <tr class="clickable" onclick='openCommanderGroup(${JSON.stringify(ids)})'>
+              <td>
+                <strong>${esc(g.commander)}</strong>
+                <div style="font-size:12px;color:var(--muted)">${esc(g.latest.deck_name)}${esc(vMeta)}</div>
+              </td>
+              <td>${g.tags.map(t => `<span class="pill">${esc(t)}</span>`).join(" ")}</td>
+              <td>${renderPips(g.latest.color_identity)}</td>
+              <td class="num">${missHtml}</td>
             </tr>
           `;
         }).join("")}
@@ -457,6 +459,7 @@ function renderDecks() {
 }
 
 function openCommanderGroup(versionIds) {
+  ACTIVE_DRAFT = null;
   SELECTED_VERSION_IDS = versionIds || [];
   SELECTED_DECK_ID = SELECTED_VERSION_IDS[0] || "";
   UNSWAPPED_ONLY = false;
@@ -465,15 +468,28 @@ function openCommanderGroup(versionIds) {
   renderDeckDetail();
 }
 
-function openDeckDetail(deckId) {
-  SELECTED_VERSION_IDS = [deckId];
-  SELECTED_DECK_ID = deckId;
-  const deck = (STATE.decks || []).find(d => d.deck_id === deckId);
-  if (!deck) return;
-  UNSWAPPED_ONLY = false;
+async function openCommanderDraft(name) {
+  ACTIVE_DRAFT = null;
+  SELECTED_VERSION_IDS = [];
+  SELECTED_DECK_ID = "";
+  document.getElementById("cmd-draft-results").innerHTML = "";
   document.getElementById("decks-list-view").style.display = "none";
   document.getElementById("deck-detail-view").style.display = "block";
-  renderDeckDetail();
+  document.getElementById("deck-detail-head").innerHTML = `<h2>${esc(name)}</h2>`;
+  document.getElementById("deck-detail-summary").innerHTML = "";
+  document.getElementById("deck-detail-controls").innerHTML = "";
+  document.getElementById("deck-detail-body").innerHTML = '<div class="empty">Drafting 100-card deck from owned cards...</div>';
+
+  let built = (STATE.prebuilt_decks || {})[name];
+  if (!built && IS_LIVE_SERVER) {
+    const resp = await fetch("/api/build?commander=" + encodeURIComponent(name) + "&allow_unowned=1");
+    if (resp.ok) {
+      built = await resp.json();
+      STATE.prebuilt_decks[name] = built;
+    }
+  }
+  ACTIVE_DRAFT = built;
+  renderDraftDetail();
 }
 
 function selectDeckVersion(deckId) {
@@ -482,15 +498,9 @@ function selectDeckVersion(deckId) {
 }
 
 function closeDeckDetail() {
+  ACTIVE_DRAFT = null;
   document.getElementById("deck-detail-view").style.display = "none";
   document.getElementById("decks-list-view").style.display = "block";
-}
-
-function fmtShortDate(iso) {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return "";
-  return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 async function copySavedDeck(deckId) {
@@ -503,6 +513,72 @@ async function copySavedDeck(deckId) {
   );
   await navigator.clipboard.writeText(lines.join("\n") + "\n");
   alert(`Copied ${deck.deck_name} to clipboard.`);
+}
+
+async function copyDraftDeck() {
+  if (!ACTIVE_DRAFT) return;
+  const lines = [
+    `1 ${ACTIVE_DRAFT.commander.name} (${ACTIVE_DRAFT.commander.set_code.toUpperCase()}) ${ACTIVE_DRAFT.commander.collector_number}`,
+    ...(ACTIVE_DRAFT.cards || []).map(c => `${c.quantity} ${c.name} (${c.set_code.toUpperCase()}) ${c.collector_number}`),
+  ];
+  await navigator.clipboard.writeText(lines.join("\n") + "\n");
+  alert(`Copied ${ACTIVE_DRAFT.commander.name} draft to clipboard.`);
+}
+
+function renderDraftDetail() {
+  const built = ACTIVE_DRAFT;
+  if (!built) {
+    document.getElementById("deck-detail-body").innerHTML = '<div class="empty">Could not draft this commander.</div>';
+    return;
+  }
+  const rc = built.role_counts || {};
+  const q = built.quotas || { lands: 37, ramp: 10, draw: 10, removal: 8, wipe: 3 };
+  const badge = built.commander_owned === false
+    ? `<span class="pill amber">Unowned · ${fmtUsd(built.commander_price_usd)}</span>`
+    : '<span class="pill good">Owned</span>';
+
+  document.getElementById("deck-detail-head").innerHTML = `
+    <div>
+      <h2>${renderPips(built.color_identity)} ${cardLink(built.commander.name, built.commander.set_code, built.commander.collector_number)} ${badge}</h2>
+      <div style="color:var(--muted);font-size:13px;margin-top:3px">On-demand owned-cards draft · <strong>${built.total_cards}/100</strong> cards</div>
+    </div>
+    <button onclick="copyDraftDeck()">Copy List</button>
+  `;
+  document.getElementById("deck-detail-summary").innerHTML = `
+    <div class="quota-line">
+      <span>Lands <strong>${rc.lands || 0}/${q.lands}</strong></span>
+      <span>Ramp <strong>${rc.ramp || 0}/${q.ramp}</strong></span>
+      <span>Draw <strong>${rc.draw || 0}/${q.draw}</strong></span>
+      <span>Removal <strong>${rc.removal || 0}/${q.removal}</strong></span>
+      <span>Wipes <strong>${rc.wipe || 0}/${q.wipe}</strong></span>
+      <span>Theme <strong>${rc.theme || 0}</strong></span>
+    </div>
+    ${(built.notes || []).map(n => `<div style="color:var(--amber);font-size:12px;margin-bottom:8px">${esc(n)}</div>`).join("")}
+  `;
+  document.getElementById("deck-detail-controls").innerHTML = "";
+  document.getElementById("deck-detail-body").innerHTML = `
+    <table>
+      <thead><tr><th>Qty</th><th>Card</th><th>Role</th><th class="num">MV</th><th>Type</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="num">1</td>
+          <td><strong>${cardLink(built.commander.name, built.commander.set_code, built.commander.collector_number)}</strong></td>
+          <td><span class="pill amber">commander</span></td>
+          <td class="num">${built.commander.cmc}</td>
+          <td style="color:var(--muted)">${esc(built.commander.type_line)}</td>
+        </tr>
+        ${(built.cards || []).map(c => `
+          <tr>
+            <td class="num">${c.quantity}</td>
+            <td><strong>${cardLink(c.name, c.set_code, c.collector_number)}</strong></td>
+            <td><span class="pill">${esc(c.role)}</span></td>
+            <td class="num">${c.cmc}</td>
+            <td style="color:var(--muted)">${esc(c.type_line)}</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
 }
 
 function renderDeckDetail() {
@@ -523,13 +599,18 @@ function renderDeckDetail() {
           deck.created_at && !hasSwaps ? ` · ${esc(fmtShortDate(deck.created_at))}` : ""
         } · ${
           hasSwaps
-            ? `Owned <strong>${deck.owned_count}/${deck.total_nonbasic_cards}</strong> · After swaps: <strong>${deck.missing_after_swaps}</strong> gaps · Full missing: ${fmtUsd(deck.missing_cost_usd)}`
-            : `<strong>${totalCards || 100}</strong> cards · 100% Owned`
+            ? `Owned <strong>${deck.owned_count}/${deck.total_nonbasic_cards}</strong> · Missing <strong>${deck.missing_count}</strong> (${fmtUsd(deck.missing_cost_usd)})`
+            : `<strong>${totalCards || 100}</strong> cards · 0 missing`
         }
       </div>
     </div>
     ${!hasSwaps && (deck.cards || []).length ? `<button onclick="copySavedDeck('${esc(deck.deck_id)}')">Copy List</button>` : ""}
   `;
+
+  const tagsHtml = (deck.style_tags || []).map(t => `<span class="pill">${esc(t)}</span>`).join(" ");
+  document.getElementById("deck-detail-summary").innerHTML = deck.summary
+    ? `<div class="synergy-box"><div>${esc(deck.summary)}</div>${tagsHtml ? `<div style="margin-top:6px">${tagsHtml}</div>` : ""}</div>`
+    : (tagsHtml ? `<div style="margin-bottom:10px">${tagsHtml}</div>` : "");
 
   const ctrl = document.getElementById("deck-detail-controls");
   const body = document.getElementById("deck-detail-body");
@@ -578,10 +659,7 @@ function renderDeckDetail() {
   });
   if (UNSWAPPED_ONLY) items = items.filter(isUnswapped);
 
-  if (!items.length) {
-    body.innerHTML = '<div class="empty">No unswapped gaps left.</div>';
-    return;
-  }
+  if (!items.length) { body.innerHTML = '<div class="empty">No unswapped gaps left.</div>'; return; }
   const tip = "50% Scryfall tag overlap + 20% MV + 20% card type + 10% EDHREC rank";
   body.innerHTML = items.map(item => `
     <div class="gap-card">
@@ -621,97 +699,6 @@ function renderDeckDetail() {
       </div>
     </div>
   `).join("");
-}
-
-function debouncedCommanderSearch() {
-  if (CMD_SEARCH_TIMER) clearTimeout(CMD_SEARCH_TIMER);
-  CMD_SEARCH_TIMER = setTimeout(runCommanderSearch, 200);
-}
-
-async function runCommanderSearch() {
-  const q = document.getElementById("cmd-any-search").value.trim();
-  const box = document.getElementById("cmd-search-results");
-  if (!q || q.length < 2 || !IS_LIVE_SERVER) { box.innerHTML = ""; return; }
-  const resp = await fetch("/api/commanders?q=" + encodeURIComponent(q) + "&limit=9");
-  if (!resp.ok) { box.innerHTML = ""; return; }
-  const results = (await resp.json()).results || [];
-  if (!results.length) { box.innerHTML = '<div class="empty" style="margin-bottom:10px">No legends matched.</div>'; return; }
-  box.innerHTML = '<div class="cmd-results">' + results.map(c => `
-    <div class="cmd-result" onclick="selectAnyCommander('${esc(c.name).replace(/'/g, "\\'")}')">
-      <img class="thumb" style="width:42px" loading="lazy" src="${esc(c.image_url)}" alt="${esc(c.name)}" />
-      <div style="min-width:0;flex:1">
-        <div style="font-weight:700;font-size:13px">${esc(c.name)}</div>
-        <div>${renderPips(c.color_identity)} ${c.owned ? '<span class="pill good">Owned</span>' : `<span class="pill amber">${fmtUsd(c.price_usd)}</span>`}</div>
-      </div>
-    </div>
-  `).join("") + '</div>';
-}
-
-async function selectAnyCommander(name) {
-  document.getElementById("cmd-search-results").innerHTML = "";
-  const sel = document.getElementById("build-cmd-select");
-  if ([...sel.options].some(o => o.value === name)) sel.value = name;
-  await renderBuild(name, true);
-}
-
-async function renderBuild(overrideName, allowUnowned) {
-  const cmdName = overrideName || document.getElementById("build-cmd-select").value;
-  const target = document.getElementById("build-body");
-  if (!cmdName) { target.innerHTML = '<div class="empty">No owned commanders found.</div>'; return; }
-
-  let built = (STATE.prebuilt_decks || {})[cmdName];
-  if (!built && IS_LIVE_SERVER) {
-    target.innerHTML = '<div class="empty">Drafting 100-card deck...</div>';
-    const resp = await fetch("/api/build?commander=" + encodeURIComponent(cmdName) + (allowUnowned ? "&allow_unowned=1" : ""));
-    if (resp.ok) { built = await resp.json(); STATE.prebuilt_decks[cmdName] = built; }
-  }
-  ACTIVE_BUILD = built;
-  if (!built) { target.innerHTML = '<div class="empty">Run <code>mtg ui</code> to draft on demand.</div>'; return; }
-
-  const rc = built.role_counts || {};
-  const q = built.quotas || { lands: 37, ramp: 10, draw: 10, removal: 8, wipe: 3 };
-  const badge = built.commander_owned === false
-    ? `<span class="pill amber">Unowned · ${fmtUsd(built.commander_price_usd)}</span>`
-    : '<span class="pill good">Owned</span>';
-
-  target.innerHTML = `
-    <div style="margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-      ${renderPips(built.color_identity)}
-      <strong>${cardLink(built.commander.name, built.commander.set_code, built.commander.collector_number)}</strong>
-      ${badge}
-      <span style="color:var(--muted)">${built.total_cards}/100 cards</span>
-    </div>
-    <div class="quota-line">
-      <span>Lands <strong>${rc.lands || 0}/${q.lands}</strong></span>
-      <span>Ramp <strong>${rc.ramp || 0}/${q.ramp}</strong></span>
-      <span>Draw <strong>${rc.draw || 0}/${q.draw}</strong></span>
-      <span>Removal <strong>${rc.removal || 0}/${q.removal}</strong></span>
-      <span>Wipes <strong>${rc.wipe || 0}/${q.wipe}</strong></span>
-      <span>Theme <strong>${rc.theme || 0}</strong></span>
-    </div>
-    ${(built.notes || []).map(n => `<div style="color:var(--amber);font-size:12px;margin-bottom:8px">${esc(n)}</div>`).join("")}
-    <table>
-      <thead><tr><th>Qty</th><th>Card</th><th>Role</th><th class="num">MV</th><th>Type</th></tr></thead>
-      <tbody>
-        <tr>
-          <td class="num">1</td>
-          <td><strong>${cardLink(built.commander.name, built.commander.set_code, built.commander.collector_number)}</strong></td>
-          <td><span class="pill amber">commander</span></td>
-          <td class="num">${built.commander.cmc}</td>
-          <td style="color:var(--muted)">${esc(built.commander.type_line)}</td>
-        </tr>
-        ${(built.cards || []).map(c => `
-          <tr>
-            <td class="num">${c.quantity}</td>
-            <td><strong>${cardLink(c.name, c.set_code, c.collector_number)}</strong></td>
-            <td><span class="pill">${esc(c.role)}</span></td>
-            <td class="num">${c.cmc}</td>
-            <td style="color:var(--muted)">${esc(c.type_line)}</td>
-          </tr>
-        `).join("")}
-      </tbody>
-    </table>
-  `;
 }
 
 function toggleCollectionView() {
@@ -801,21 +788,10 @@ async function handleExport(sel) {
   URL.revokeObjectURL(a.href);
 }
 
-async function copyBuiltDeck() {
-  if (!ACTIVE_BUILD) return;
-  const lines = [
-    `1 ${ACTIVE_BUILD.commander.name} (${ACTIVE_BUILD.commander.set_code.toUpperCase()}) ${ACTIVE_BUILD.commander.collector_number}`,
-    ...(ACTIVE_BUILD.cards || []).map(c => `${c.quantity} ${c.name} (${c.set_code.toUpperCase()}) ${c.collector_number}`)
-  ];
-  await navigator.clipboard.writeText(lines.join("\n") + "\n");
-  alert("Copied 100-card list to clipboard.");
-}
-
 function init() {
   renderHeaderStats();
   populateSelectors();
   renderDecks();
-  renderBuild();
   renderCollection();
 }
 init();
