@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from mtgshelf.cards.models import CardPrinting
 from mtgshelf.collection.models import CollectionRow
 from mtgshelf.collection.store import CollectionStore
 from mtgshelf.config import (
+    get_card_tags_path,
     get_cards_db_path,
     get_data_dir,
     get_decks_dir,
@@ -30,6 +32,20 @@ from mtgshelf.recommend.substitute import (
 )
 
 UTC = timezone.utc
+
+
+def _load_card_tags(path: Path) -> dict[str, set[str]]:
+    """Load persistent card tags (`tag -> {lowercase card names}`) from `card_tags.json`."""
+    if not path.exists():
+        return {}
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        return {}
+    out: dict[str, set[str]] = {}
+    for tag, names in raw.items():
+        if isinstance(tag, str) and isinstance(names, list):
+            out[tag] = {str(n).strip().lower() for n in names if str(n).strip()}
+    return out
 
 
 def scryfall_image_url(card: CardPrinting | None, scryfall_id: str) -> str:
@@ -70,6 +86,8 @@ class UICollectionItem(BaseModel):
     color_identity: list[str] = Field(default_factory=list)
     rarity: str = ""
     roles: list[str] = Field(default_factory=list)
+    tags: list[str] = Field(default_factory=list)
+    commander_worthy: bool = False
     unit_usd: float | None = None
     line_usd: float = 0.0
     edhrec_rank: int | None = None
@@ -287,6 +305,8 @@ def build_dashboard_payload(
     rows: list[CollectionRow] = store.read_rows()
     decks = load_all_decks(get_decks_dir(root))
     cfg = load_recommend_config(root)
+    card_tags_map = _load_card_tags(get_card_tags_path(root))
+    has_explicit_worthy = "commander_worthy" in card_tags_map
 
     collection_items: list[UICollectionItem] = []
     locations_set: set[str] = set()
@@ -305,6 +325,22 @@ def build_dashboard_payload(
                 locations_set.add(row.location)
 
             card_roles = sorted(roles.tags_for_card(card)) if card is not None else []
+            name_low = row.name.strip().lower()
+            item_tags = sorted(
+                tag for tag, name_set in card_tags_map.items() if name_low in name_set
+            )
+            if has_explicit_worthy:
+                is_worthy = "commander_worthy" in item_tags
+            else:
+                is_basic = card.is_basic_land if card else False
+                is_worthy = not is_basic and (
+                    (unit is not None and unit >= 0.75)
+                    or (
+                        card is not None
+                        and card.edhrec_rank is not None
+                        and card.edhrec_rank <= 3500
+                    )
+                )
             collection_items.append(
                 UICollectionItem(
                     scryfall_id=row.scryfall_id,
@@ -325,6 +361,8 @@ def build_dashboard_payload(
                     color_identity=card.color_identity if card else [],
                     rarity=card.rarity if card else "",
                     roles=card_roles,
+                    tags=item_tags,
+                    commander_worthy=is_worthy,
                     unit_usd=unit,
                     line_usd=line_val,
                     edhrec_rank=card.edhrec_rank if card else None,

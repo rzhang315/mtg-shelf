@@ -123,3 +123,21 @@ def test_mtg_ui_localhost_server_endpoints(tmp_path: Path) -> None:
         server.shutdown()
         server.server_close()
         thread.join(timeout=3.0)
+
+
+def test_card_tags_ssot_propagates_commander_worthy(tmp_path: Path) -> None:
+    data_dir = _seed_demo_data_dir(tmp_path)
+    (data_dir / "card_tags.json").write_text(
+        '{"commander_worthy": ["Sol Ring", "Veyran of the Vault"]}\n',
+        encoding="utf-8",
+    )
+    from mtgshelf.ui.payload import build_dashboard_payload
+
+    payload = build_dashboard_payload(data_dir, include_exports=False)
+    worthy_names = {c.name for c in payload.collection if c.commander_worthy}
+    assert worthy_names == {"Sol Ring", "Veyran of the Vault"}
+    assert all(
+        "commander_worthy" in c.tags
+        for c in payload.collection
+        if c.commander_worthy
+    )

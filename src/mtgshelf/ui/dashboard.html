@@ -280,7 +280,9 @@
         <option value="">All Locations</option>
       </select>
       <select id="col-role" onchange="renderCollection()">
-        <option value="">All Roles</option>
+        <option value="">All Roles / Tags</option>
+        <option value="__worthy__">★ Commander Worthy</option>
+        <option value="__bulk__">Bulk / Box Away</option>
         <option value="ramp">Ramp</option><option value="draw">Draw</option>
         <option value="removal">Removal</option><option value="wipe">Wipe</option>
         <option value="counterspell">Counter</option><option value="land">Land</option>
@@ -377,8 +379,11 @@ function renderHeaderStats() {
 function populateSelectors() {
   const locSel = document.getElementById("col-location");
   const prevLoc = locSel.value;
+  const locs = STATE.locations || [];
+  const hasLoose = locs.some(l => l.toLowerCase().startsWith("loose"));
   locSel.innerHTML = '<option value="">All Locations</option>' +
-    (STATE.locations || []).map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join("");
+    (hasLoose ? '<option value="__loose__">All Loose Piles</option>' : "") +
+    locs.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join("");
   locSel.value = prevLoc;
 
   const styleSel = document.getElementById("deck-style");
@@ -925,14 +930,27 @@ function renderCollection() {
   const loc = document.getElementById("col-location").value;
 
   const filtered = (STATE.collection || []).filter(item => {
-    if (loc && item.location !== loc) return false;
-    if (role && !(item.roles || []).includes(role)) return false;
+    if (loc === "__loose__") {
+      if (!(item.location || "").toLowerCase().startsWith("loose")) return false;
+    } else if (loc && item.location !== loc) {
+      return false;
+    }
+    if (role === "__worthy__") {
+      if (!item.commander_worthy) return false;
+    } else if (role === "__bulk__") {
+      if (item.commander_worthy) return false;
+    } else if (role && !(item.roles || []).includes(role)) {
+      return false;
+    }
     if (color) {
       const ci = item.color_identity && item.color_identity.length ? item.color_identity : ["C"];
       if (!ci.includes(color)) return false;
     }
     if (q) {
-      const hay = [item.name, item.set_code, item.type_line, item.location, ...(item.roles || [])].join(" ").toLowerCase();
+      const hay = [
+        item.name, item.set_code, item.type_line, item.location,
+        ...(item.roles || []), ...(item.tags || []),
+      ].join(" ").toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -953,13 +971,17 @@ function renderCollection() {
   const target = document.getElementById("collection-body");
   if (!filtered.length) { target.innerHTML = '<div class="empty">No matching cards.</div>'; return; }
 
+  const shownCards = filtered.reduce((acc, c) => acc + (c.quantity || 1), 0);
+  const shownVal = filtered.reduce((acc, c) => acc + (c.line_usd || 0), 0);
+  const summaryLine = `<div style="font-size:12px;color:var(--muted);margin-bottom:10px">Showing <strong>${shownCards}</strong> cards (${filtered.length} rows · ${fmtUsd(shownVal)})</div>`;
+
   if (COLLECTION_VIEW === "grid") {
-    target.innerHTML = '<div class="card-grid">' + filtered.map(c => `
+    target.innerHTML = summaryLine + '<div class="card-grid">' + filtered.map(c => `
       <div class="card-tile">
         ${cardImgTag(c.image_url, c.name, c.set_code, c.collector_number, "")}
         <div class="meta">
           <div class="name">${c.quantity}x ${cardLink(c.name, c.set_code, c.collector_number)}</div>
-          <div>${renderPips(c.color_identity)} <span class="pill">${esc(c.set_code.toUpperCase())}</span></div>
+          <div>${renderPips(c.color_identity)} <span class="pill">${esc(c.set_code.toUpperCase())}</span>${c.commander_worthy ? ' <span class="pill good">★ Worthy</span>' : ""}</div>
           <div style="margin-top:3px;color:var(--muted)">${fmtUsd(c.unit_usd)} · ${esc(c.location || "-")}</div>
         </div>
       </div>
@@ -967,27 +989,31 @@ function renderCollection() {
     return;
   }
 
-  target.innerHTML = `
+  target.innerHTML = summaryLine + `
     <table>
-      <thead><tr><th>Qty</th><th>Card</th><th>Colors</th><th>Location</th><th class="num">$</th></tr></thead>
+      <thead><tr><th>Qty</th><th>Card</th><th class="num">MV</th><th>Colors</th><th>Location</th><th class="num">$</th></tr></thead>
       <tbody>
-        ${filtered.map(c => `
-          <tr>
-            <td class="num">${c.quantity}</td>
-            <td>
-              <div style="display:flex;align-items:center;gap:10px">
-                ${c.image_url ? cardImgTag(c.image_url, c.name, c.set_code, c.collector_number, "thumb") : ""}
-                <div>
-                  <strong>${cardLink(c.name, c.set_code, c.collector_number)}</strong>
-                  <div style="color:var(--muted);font-size:12px">${esc(c.set_code.toUpperCase())} #${esc(c.collector_number)} · ${esc(c.type_line)}</div>
+        ${filtered.map(c => {
+          const isLand = (c.type_line || "").split("//")[0].toLowerCase().includes("land");
+          return `
+            <tr>
+              <td class="num">${c.quantity}</td>
+              <td>
+                <div style="display:flex;align-items:center;gap:10px">
+                  ${c.image_url ? cardImgTag(c.image_url, c.name, c.set_code, c.collector_number, "thumb") : ""}
+                  <div>
+                    <strong>${cardLink(c.name, c.set_code, c.collector_number)}</strong>${c.commander_worthy ? ' <span class="pill good">★ Worthy</span>' : ""}
+                    <div style="color:var(--muted);font-size:12px">${esc(c.set_code.toUpperCase())} #${esc(c.collector_number)} · ${esc(c.type_line)}</div>
+                  </div>
                 </div>
-              </div>
-            </td>
-            <td>${renderPips(c.color_identity)}</td>
-            <td style="color:var(--muted)">${esc(c.location || "-")}</td>
-            <td class="num">${fmtUsd(c.unit_usd)}</td>
-          </tr>
-        `).join("")}
+              </td>
+              <td class="num">${isLand ? "-" : c.cmc}</td>
+              <td>${renderPips(c.color_identity)}</td>
+              <td style="color:var(--muted)">${esc(c.location || "-")}</td>
+              <td class="num">${fmtUsd(c.unit_usd)}</td>
+            </tr>
+          `;
+        }).join("")}
       </tbody>
     </table>
   `;

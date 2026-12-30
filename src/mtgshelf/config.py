@@ -47,3 +47,8 @@ def get_scans_dir(data_dir: Path | str | None = None) -> Path:
 def get_decks_dir(data_dir: Path | str | None = None) -> Path:
     """Return the saved decklists directory (`<data_dir>/decks`)."""
     return get_data_dir(data_dir) / "decks"
+
+
+def get_card_tags_path(data_dir: Path | str | None = None) -> Path:
+    """Return the persistent per-card tag SSOT path (`<data_dir>/card_tags.json`)."""
+    return get_data_dir(data_dir) / "card_tags.json"
