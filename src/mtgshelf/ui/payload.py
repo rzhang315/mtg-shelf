@@ -66,6 +66,7 @@ class UICollectionItem(BaseModel):
     cmc: float = 0.0
     mana_cost: str = ""
     type_line: str = ""
+    colors: list[str] = Field(default_factory=list)
     color_identity: list[str] = Field(default_factory=list)
     rarity: str = ""
     roles: list[str] = Field(default_factory=list)
@@ -120,23 +121,23 @@ class UIDeckCardItem(BaseModel):
 _WUBRG_ORDER: dict[str, int] = {"W": 0, "U": 1, "B": 2, "R": 3, "G": 4}
 
 
-def _deck_card_color_sort_key(item: UIDeckCardItem) -> tuple[int, int, str, float, str]:
+def _deck_card_color_sort_key(item: UIDeckCardItem) -> tuple[int, float, int, str, str]:
     if item.is_commander:
-        return (0, 0, "", item.cmc, item.name.lower())
+        return (0, item.cmc, 0, "", item.name.lower())
     front_type = item.type_line.split("//", 1)[0].lower()
     if item.is_basic_land or "land" in front_type:
-        return (9, 1 if item.is_basic_land else 0, "", item.cmc, item.name.lower())
+        return (9, 1.0 if item.is_basic_land else 0.0, 0, "", item.name.lower())
     cols = sorted(
         {c for c in item.colors if c in _WUBRG_ORDER},
         key=lambda c: _WUBRG_ORDER[c],
     )
     if len(cols) == 1:
-        return (1 + _WUBRG_ORDER[cols[0]], 0, cols[0], item.cmc, item.name.lower())
+        return (1 + _WUBRG_ORDER[cols[0]], item.cmc, 0, cols[0], item.name.lower())
     if len(cols) == 2:
-        return (6, 2, "".join(cols), item.cmc, item.name.lower())
+        return (6, item.cmc, 2, "".join(cols), item.name.lower())
     if len(cols) >= 3:
-        return (7, len(cols), "".join(cols), item.cmc, item.name.lower())
-    return (8, 0, "", item.cmc, item.name.lower())
+        return (7, item.cmc, len(cols), "".join(cols), item.name.lower())
+    return (8, item.cmc, 0, "", item.name.lower())
 
 
 class UIDeckEntry(BaseModel):
@@ -320,6 +321,7 @@ def build_dashboard_payload(
                     cmc=card.cmc if card else 0.0,
                     mana_cost=card.mana_cost if card else "",
                     type_line=card.type_line if card else "",
+                    colors=list(card.colors) if card else [],
                     color_identity=card.color_identity if card else [],
                     rarity=card.rarity if card else "",
                     roles=card_roles,

@@ -637,8 +637,9 @@ function groupCardsByColor(cards) {
   const enriched = cards.map(c => ({ c, b: cardColorBucket(c) }));
   enriched.sort((a, b) =>
     a.b.rank - b.b.rank ||
-    a.b.sub.localeCompare(b.b.sub) ||
-    (Number(a.c.cmc || 0) - Number(b.c.cmc || 0)) ||
+    (a.b.rank === 9
+      ? a.b.sub.localeCompare(b.b.sub)
+      : (Number(a.c.cmc || 0) - Number(b.c.cmc || 0)) || a.b.sub.localeCompare(b.b.sub)) ||
     String(a.c.name || "").localeCompare(String(b.c.name || ""))
   );
   const groups = [];
@@ -935,6 +936,18 @@ function renderCollection() {
       if (!hay.includes(q)) return false;
     }
     return true;
+  });
+
+  filtered.sort((a, b) => {
+    const ba = cardColorBucket({ ...a, is_commander: false, is_basic_land: (a.type_line || "").toLowerCase().includes("basic land") });
+    const bb = cardColorBucket({ ...b, is_commander: false, is_basic_land: (b.type_line || "").toLowerCase().includes("basic land") });
+    return (
+      ba.rank - bb.rank ||
+      (ba.rank === 9
+        ? ba.sub.localeCompare(bb.sub)
+        : (Number(a.cmc || 0) - Number(b.cmc || 0)) || ba.sub.localeCompare(bb.sub)) ||
+      String(a.name || "").localeCompare(String(b.name || ""))
+    );
   });
 
   const target = document.getElementById("collection-body");
